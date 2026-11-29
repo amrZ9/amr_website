@@ -637,7 +637,7 @@ export function CrowdScene({ descId }: CrowdSceneProps) {
         const renderHeroImg = lastValidHeroImgRef.current;
 
         if (renderHeroImg && renderHeroImg.complete && renderHeroImg.naturalWidth) {
-          const targetH = Math.min(h * 0.92, 410);
+          const targetH = h * 0.92;
           const targetW =
             (renderHeroImg.naturalWidth / renderHeroImg.naturalHeight) * targetH;
           const drawX = w * 0.5 - targetW * 0.5;
