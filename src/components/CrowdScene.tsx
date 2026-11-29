@@ -308,7 +308,9 @@ export function CrowdScene({ descId }: CrowdSceneProps) {
       const padY = isMobile ? 11 : 16;
       const bw = Math.min(maxWidth - 28, textW + padX * 2);
       const bh = textH + padY * 2;
-      const clampedX = Math.max(bw * 0.62 + 10, Math.min(maxWidth - bw * 0.62 - 10, cx));
+      // When tailDir === "right", cx is the desired right-edge anchor near the speaker's face
+      const targetCenterX = tailDir === "right" ? cx - bw * 0.5 : cx;
+      const clampedX = Math.max(bw * 0.58 + 10, Math.min(maxWidth - bw * 0.58 - 10, targetCenterX));
       const isArabic = /[\u0600-\u06FF]/.test(text);
 
       ctx.translate(clampedX, floatY - bh * 0.25);
@@ -519,17 +521,11 @@ export function CrowdScene({ descId }: CrowdSceneProps) {
                 const avoider = ruleAB ? a : b;
                 avoider.dir = avoider.dir === 1 ? -1 : 1;
                 avoider.speedBoost = 1.45;
-                avoider.reactionGlyph = "!";
-                avoider.reactionTimer = 1.4;
                 avoider.chatCooldown = 14;
                 break;
               }
 
               if (rule?.action === "wave_and_pass") {
-                a.reactionGlyph = "👋";
-                b.reactionGlyph = "👋";
-                a.reactionTimer = 1.5;
-                b.reactionTimer = 1.5;
                 a.chatCooldown = 12;
                 b.chatCooldown = 12;
                 break;
@@ -572,15 +568,6 @@ export function CrowdScene({ descId }: CrowdSceneProps) {
           if (wk.flip) ctx.scale(-1, 1);
           ctx.drawImage(img, -targetW * 0.5, -targetH, targetW, targetH);
           ctx.restore();
-
-          if (wk.reactionGlyph && wk.reactionTimer > 0) {
-            ctx.save();
-            ctx.font = "700 14px system-ui, sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillStyle = "#141414";
-            ctx.fillText(wk.reactionGlyph, wk.x, groundY - targetH - 8);
-            ctx.restore();
-          }
         };
 
         // Far back lane (Lane 0)
@@ -662,19 +649,20 @@ export function CrowdScene({ descId }: CrowdSceneProps) {
           fCtx.restore();
 
           const isMobileView = w < 540;
-          const bubbleX = isMobileView
-            ? w * 0.5 - targetW * 0.48
-            : w * 0.5 - targetW * 0.36;
-          const bubbleY = isMobileView ? drawY + 40 : drawY + 62;
+          // Right-edge anchor near Amr's face so short & long clouds stay at the exact same distance
+          const bubbleRightX = isMobileView
+            ? w * 0.5 - targetW * 0.14
+            : w * 0.5 - targetW * 0.15;
+          const bubbleY = isMobileView ? drawY + 42 : drawY + 58;
 
-          if (tHero >= 5.4 && tHero < 7.0) {
-            drawSpeechBubble(fCtx, bubbleX, bubbleY, now / 1000, "Hi...", w, "right");
-          } else if (tHero >= 7.0 && tHero < 8.8) {
-            drawSpeechBubble(fCtx, bubbleX, bubbleY, now / 1000, "This is me, Amr.", w, "right");
-          } else if (tHero >= 8.8 && tHero <= clip1Dur + 2.0) {
+          if (tHero >= 4.7 && tHero < 6.2) {
+            drawSpeechBubble(fCtx, bubbleRightX, bubbleY, now / 1000, "Hi...", w, "right");
+          } else if (tHero >= 6.2 && tHero < 7.8) {
+            drawSpeechBubble(fCtx, bubbleRightX, bubbleY, now / 1000, "This is me, Amr.", w, "right");
+          } else if (tHero >= 7.8 && tHero <= 11.2) {
             drawSpeechBubble(
               fCtx,
-              bubbleX,
+              bubbleRightX,
               bubbleY,
               now / 1000,
               "Welcome to my side\nof the internet.",
