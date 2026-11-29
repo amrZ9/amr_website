@@ -179,23 +179,40 @@ export function Header() {
             }}
           >
             <a
-              href={`mailto:${profile.email}`}
+              href="/cv"
+              onClick={() => setMenuOpen(false)}
               className="wave-target"
               style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
             >
-              <WaveText text={profile.email} />
+              <WaveText text="Download my CV" />
               <ArrowUpRight size={16} />
             </a>
-            <div style={{ display: "flex", gap: "16px" }}>
+            <div style={{ display: "flex", gap: "16px", alignItems: "center" }}>
               {profile.socials.map((s) => (
                 <a
                   key={s.name}
                   href={s.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="wave-target"
+                  aria-label={s.name}
+                  title={s.name}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: "36px",
+                    height: "36px",
+                    borderRadius: "999px",
+                    border: "1px solid var(--sc-hairline)",
+                  }}
                 >
-                  <WaveText text={s.name} />
+                  {s.name === "LinkedIn" ? (
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+                      <path d="M6.9 8.5a1.9 1.9 0 1 1 0-3.8 1.9 1.9 0 0 1 0 3.8zM5.3 10h3.2v9.5H5.3V10zm5.2 0h3.1v1.3h.1c.4-.8 1.5-1.6 3.1-1.6 3.3 0 3.9 2.2 3.9 5v4.8h-3.2v-4.2c0-1 0-2.3-1.4-2.3s-1.6 1.1-1.6 2.2v4.3h-3.2V10z" />
+                    </svg>
+                  ) : (
+                    <WaveText text={s.name} />
+                  )}
                 </a>
               ))}
             </div>

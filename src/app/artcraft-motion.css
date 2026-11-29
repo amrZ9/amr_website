@@ -495,6 +495,18 @@
 }
 
 /* 17. Responsive Footer Layout */
+.site-footer.footer-compact {
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 28px 0 24px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.site-footer.footer-compact .footer-finale {
+  grid-template-rows: auto !important;
+  margin-top: 14px !important;
+}
+
 .site-footer:has(.footer-finale) {
   padding-top: 20px !important;
 }

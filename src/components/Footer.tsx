@@ -18,6 +18,15 @@ const SOCIAL_LINKS = [
     ),
   },
   {
+    name: "GitHub",
+    href: "https://github.com/amrZ9",
+    svg: (
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+        <path d="M12 2.5a9.5 9.5 0 0 0-3 18.5c.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.2-3.4-1.2-.5-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .9-.3 2.8 1a9.5 9.5 0 0 1 5.1 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.7.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5A9.5 9.5 0 0 0 12 2.5z" />
+      </svg>
+    ),
+  },
+  {
     name: "WhatsApp",
     href: "https://wa.me/201551269903",
     svg: (
@@ -66,7 +75,7 @@ const SOCIAL_LINKS = [
   },
 ];
 
-export function Footer() {
+export function Footer({ compact = false }: { compact?: boolean }) {
   const navItems = [
     { label: "About", href: "/about" },
     { label: "Skills", href: "/skills" },
@@ -76,7 +85,7 @@ export function Footer() {
   ];
 
   return (
-    <footer className="site-footer">
+    <footer className={`site-footer${compact ? " footer-compact" : ""}`}>
       <div className="footer-top wrap">
         <div className="footer-identity">
           <h2>{profile.shortName}.</h2>
@@ -134,11 +143,15 @@ export function Footer() {
           </span>
         </div>
 
-        <CrowdScene descId="footer-crowd-desc" />
+        {!compact && (
+          <>
+            <CrowdScene descId="footer-crowd-desc" />
 
-        <div className="footer-scene-bottom wrap">
-          <small>{profile.footer.crowdCaption}</small>
-        </div>
+            <div className="footer-scene-bottom wrap">
+              <small>{profile.footer.crowdCaption}</small>
+            </div>
+          </>
+        )}
       </div>
     </footer>
   );
