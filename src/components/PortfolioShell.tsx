@@ -101,33 +101,114 @@ export function PortfolioShell({ children }: { children: React.ReactNode }) {
     };
     root.addEventListener("pointermove", onPointerMove, { passive: true });
 
-    // Top scroll progress bar + scroll-scrubbed heading parallax
+    // Scroll-scrubbed letter build / deconstruct animation on major headings
     let scrollRaf = 0;
-    const parallaxHeadings = Array.from(
+    const kineticHeadings = Array.from(
       root.querySelectorAll<HTMLElement>(
-        ".skills-heading h2, .projects-header h2, .experience-heading h2, .contact-opening h2"
+        ".bio-introduction h2, .skills-heading h2, .projects-header h2, .experience-heading h2, .contact-opening h2"
       )
     );
+
+    type CharMeta = {
+      el: HTMLSpanElement;
+      dx: number;
+      dy: number;
+      rot: number;
+      stagger: number;
+    };
+
+    const headingChars: Array<{ heading: HTMLElement; chars: CharMeta[] }> = [];
+
+    kineticHeadings.forEach((h) => {
+      if (h.dataset.acSplit !== "1") {
+        h.dataset.acSplit = "1";
+        const fullText = h.textContent?.trim() ?? "";
+        if (fullText && !h.getAttribute("aria-label")) {
+          h.setAttribute("aria-label", fullText);
+        }
+        const walker = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+        const textNodes: Text[] = [];
+        let n = walker.nextNode();
+        while (n) {
+          if (n.nodeValue && n.nodeValue.length > 0) textNodes.push(n as Text);
+          n = walker.nextNode();
+        }
+        textNodes.forEach((tn) => {
+          const frag = document.createDocumentFragment();
+          const str = tn.nodeValue ?? "";
+          for (let i = 0; i < str.length; i++) {
+            const ch = str[i];
+            if (ch === " " || ch === "\n" || ch === "\t") {
+              frag.appendChild(document.createTextNode(ch));
+            } else {
+              const span = document.createElement("span");
+              span.className = "ac-build-char";
+              span.setAttribute("aria-hidden", "true");
+              span.textContent = ch;
+              frag.appendChild(span);
+            }
+          }
+          tn.parentNode?.replaceChild(frag, tn);
+        });
+      }
+
+      const spans = Array.from(h.querySelectorAll<HTMLSpanElement>(".ac-build-char"));
+      const total = Math.max(1, spans.length - 1);
+      const chars: CharMeta[] = spans.map((el, idx) => ({
+        el,
+        dx: 0,
+        dy: 44,
+        rot: 0,
+        stagger: (idx / total) * 0.55,
+      }));
+      headingChars.push({ heading: h, chars });
+    });
+
     const updateScrollFx = () => {
       scrollRaf = 0;
-      const doc = document.documentElement;
-      const max = doc.scrollHeight - doc.clientHeight;
-      const p = max > 0 ? Math.max(0, Math.min(1, window.scrollY / max)) : 0;
-      root.style.setProperty("--scroll-progress", String(p));
-
       const vh = window.innerHeight || 1;
-      parallaxHeadings.forEach((h, i) => {
-        const rect = h.getBoundingClientRect();
-        const center = (rect.top + rect.height / 2 - vh / 2) / vh;
-        const clamped = Math.max(-1, Math.min(1, center));
-        const dir = i % 2 === 0 ? 1 : -1;
-        h.style.transform = `translate3d(${(clamped * 28 * dir).toFixed(1)}px, 0, 0)`;
+      const topSweet = vh * 0.14;
+      const botSweet = vh * 0.86;
+
+      headingChars.forEach(({ heading, chars }) => {
+        const rect = heading.getBoundingClientRect();
+        const mid = rect.top + rect.height / 2;
+
+        // 0 inside the sweet spot (fully built); ramps 0 -> 1 as it enters from bottom or breaks down leaving top
+        let rawProgress = 0;
+        let dirSign = 1;
+        if (mid < topSweet) {
+          rawProgress = Math.min(1, (topSweet - mid) / (vh * 0.28));
+          dirSign = -1; // cascades cleanly upward out of view
+        } else if (mid > botSweet) {
+          rawProgress = Math.min(1, (mid - botSweet) / (vh * 0.30));
+          dirSign = 1; // cascades cleanly upward into place
+        }
+
+        for (let i = 0; i < chars.length; i++) {
+          const c = chars[i];
+          const span = Math.max(0.25, 1 - c.stagger);
+          const local = Math.max(0, Math.min(1, (rawProgress - c.stagger * 0.65) / span));
+          // Crisp cubic ease-out
+          const eased = 1 - Math.pow(1 - local, 3);
+          if (eased < 0.002) {
+            c.el.style.transform = "";
+            c.el.style.opacity = "";
+          } else {
+            const ty = (c.dy * eased * dirSign).toFixed(1);
+            const scale = (1 - eased * 0.08).toFixed(3);
+            const opacity = Math.max(0, 1 - eased).toFixed(3);
+            c.el.style.transform = `translate3d(0, ${ty}px, 0) scale(${scale})`;
+            c.el.style.opacity = opacity;
+          }
+        }
       });
     };
     const onScroll = () => {
       if (!scrollRaf) scrollRaf = requestAnimationFrame(updateScrollFx);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
     updateScrollFx();
 
     // Interactive 3D tilt on capability cards & project folders + magnetic buttons
@@ -181,6 +262,7 @@ export function PortfolioShell({ children }: { children: React.ReactNode }) {
       staggerIo.disconnect();
       root.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
       if (scrollRaf) cancelAnimationFrame(scrollRaf);
       cleanups.forEach((fn) => fn());
     };

@@ -488,10 +488,10 @@
   will-change: transform;
 }
 
-/* 16. Scroll-Scrubbed Parallax Headings */
-.ac-parallax-x {
-  will-change: transform;
-  transition: transform 0.08s linear;
+/* 16. Scroll-Scrubbed Letter Build / Deconstruct Headings */
+.ac-build-char {
+  display: inline-block;
+  will-change: transform, opacity, filter;
 }
 
 /* 17. Responsive Footer Layout */

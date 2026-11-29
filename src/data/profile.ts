@@ -180,21 +180,6 @@ export const profile: ProfileData = {
         "MS Office",
       ],
     },
-    {
-      id: "skills-education-certs",
-      title: "Education & Courses",
-      note: "MBA in Marketing, BBA & Executive Certifications",
-      items: [
-        "MBA Marketing (AAST)",
-        "BBA (Helwan University)",
-        "Google Project Management",
-        "Marketing Strategy (IIT)",
-        "Project Management Essentials (IBM)",
-        "Business Strategy (UVA Darden)",
-        "Finance & Accounting (Wharton)",
-        "Arabic (Native) · English (Fluent)",
-      ],
-    },
   ],
   projectsIntro:
     "Ventures founded, growth initiatives led, and early product builds. Open a folder to explore each story.",

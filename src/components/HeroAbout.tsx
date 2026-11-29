@@ -4,7 +4,6 @@ import React, { useEffect, useRef } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { profile } from "@/data/profile";
 import { WaveText } from "./WaveText";
-import { MetricsStrip } from "./MetricsStrip";
 import { trackEvent } from "@/lib/analytics";
 
 function buildCodePreview() {
@@ -496,7 +495,6 @@ export function HeroAbout() {
           </div>
         </div>
       </div>
-      <MetricsStrip />
     </section>
   );
 }
