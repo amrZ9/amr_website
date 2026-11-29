@@ -655,11 +655,11 @@ export function CrowdScene({ descId }: CrowdSceneProps) {
             : w * 0.5 - targetW * 0.15;
           const bubbleY = isMobileView ? drawY + 42 : drawY + 58;
 
-          if (tHero >= 4.7 && tHero < 6.2) {
+          if (tHero >= 5.2 && tHero < 6.4) {
             drawSpeechBubble(fCtx, bubbleRightX, bubbleY, now / 1000, "Hi...", w, "right");
-          } else if (tHero >= 6.2 && tHero < 7.8) {
+          } else if (tHero >= 6.4 && tHero < 7.9) {
             drawSpeechBubble(fCtx, bubbleRightX, bubbleY, now / 1000, "This is me, Amr.", w, "right");
-          } else if (tHero >= 7.8 && tHero <= 11.2) {
+          } else if (tHero >= 7.9 && tHero <= 11.2) {
             drawSpeechBubble(
               fCtx,
               bubbleRightX,
