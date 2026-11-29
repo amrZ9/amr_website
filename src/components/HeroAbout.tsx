@@ -4,7 +4,6 @@ import React, { useEffect, useRef } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { profile } from "@/data/profile";
 import { WaveText } from "./WaveText";
-import { OrbitalHeroCanvas } from "./OrbitalHeroCanvas";
 import { MetricsStrip } from "./MetricsStrip";
 import { trackEvent } from "@/lib/analytics";
 
@@ -307,7 +306,14 @@ export function HeroAbout() {
         data-sc-act="flow"
         data-hero-intro="pending"
       >
-        <OrbitalHeroCanvas />
+        <div
+          className="glyph-background hero-code-background"
+          data-slot="glyph-background"
+          aria-hidden="true"
+        >
+          <pre className="glyph-code-fallback">{codeText}</pre>
+          <canvas />
+        </div>
 
         <a
           href="#biography"
@@ -323,7 +329,7 @@ export function HeroAbout() {
           />
         </a>
 
-        <div className="hero-heading-composition ac-hero-halo">
+        <div className="hero-heading-composition">
           <h1
             ref={titleRef}
             className="hero-title hero-display-title"
