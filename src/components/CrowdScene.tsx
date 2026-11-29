@@ -272,7 +272,10 @@ export function CrowdScene({ descId }: CrowdSceneProps) {
       if (!text) return;
       ctx.save();
       const floatY = cy - Math.sin(t * 2.5) * 2;
-      ctx.font = "700 11px 'Space Grotesk', system-ui, sans-serif";
+      const isMobile = maxWidth < 540;
+      ctx.font = isMobile
+        ? "700 10px 'Space Grotesk', system-ui, sans-serif"
+        : "700 11px 'Space Grotesk', system-ui, sans-serif";
 
       // Support explicit \n line breaks or auto-wrap into 2-3 compact comic lines
       const lines: string[] = [];
@@ -298,14 +301,14 @@ export function CrowdScene({ descId }: CrowdSceneProps) {
         }
       }
 
-      const lineH = 14;
+      const lineH = isMobile ? 13 : 14;
       const textW = Math.max(...lines.map((l) => ctx.measureText(l).width), 42);
       const textH = lines.length * lineH;
-      const padX = 22;
-      const padY = 16;
+      const padX = isMobile ? 15 : 22;
+      const padY = isMobile ? 11 : 16;
       const bw = Math.min(maxWidth - 28, textW + padX * 2);
       const bh = textH + padY * 2;
-      const clampedX = Math.max(bw * 0.68 + 14, Math.min(maxWidth - bw * 0.68 - 14, cx));
+      const clampedX = Math.max(bw * 0.62 + 10, Math.min(maxWidth - bw * 0.62 - 10, cx));
       const isArabic = /[\u0600-\u06FF]/.test(text);
 
       ctx.translate(clampedX, floatY - bh * 0.25);
@@ -658,8 +661,11 @@ export function CrowdScene({ descId }: CrowdSceneProps) {
           fCtx.drawImage(renderHeroImg, drawX, drawY, targetW, targetH);
           fCtx.restore();
 
-          const bubbleX = w * 0.5 - targetW * 0.36;
-          const bubbleY = drawY + 62;
+          const isMobileView = w < 540;
+          const bubbleX = isMobileView
+            ? w * 0.5 - targetW * 0.48
+            : w * 0.5 - targetW * 0.36;
+          const bubbleY = isMobileView ? drawY + 40 : drawY + 62;
 
           if (tHero >= 5.4 && tHero < 7.0) {
             drawSpeechBubble(fCtx, bubbleX, bubbleY, now / 1000, "Hi...", w, "right");
