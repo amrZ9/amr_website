@@ -14,10 +14,11 @@ export default function CvPage() {
         <style>{`
           .cv-page {
             min-height: 100vh;
-            background: #0a0a0a;
-            color: #f5f5f3;
+            background: var(--sc-surface, #f8f7f4);
+            color: var(--sc-ink, #141414);
             padding: 112px 16px 80px;
             font-family: var(--font-space-grotesk), system-ui, sans-serif;
+            transition: background 0.25s ease, color 0.25s ease;
           }
           .cv-toolbar {
             max-width: 860px;
@@ -32,13 +33,13 @@ export default function CvPage() {
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            color: #b5b5b5;
+            color: var(--sc-ink-soft, #666);
             font-size: 14px;
             text-decoration: none;
             transition: color 0.2s ease;
           }
           .cv-back:hover {
-            color: #ffffff;
+            color: var(--sc-ink, #141414);
           }
           .cv-downloads {
             display: flex;
@@ -56,24 +57,22 @@ export default function CvPage() {
             font-weight: 600;
             cursor: pointer;
             text-decoration: none;
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            background: #161616;
-            color: #f5f5f3;
-            transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+            border: 1px solid var(--sc-hairline, rgba(20, 20, 20, 0.16));
+            background: transparent;
+            color: var(--sc-ink, #141414);
+            transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
           }
           .cv-btn:hover {
             transform: translateY(-1px);
-            border-color: rgba(255, 255, 255, 0.36);
-            background: #222;
+            border-color: var(--sc-ink, #141414);
           }
           .cv-btn-primary {
-            background: #f5f5f3;
-            color: #0a0a0a;
-            border-color: #f5f5f3;
+            background: var(--sc-ink, #141414);
+            color: var(--sc-surface, #f8f7f4);
+            border-color: var(--sc-ink, #141414);
           }
           .cv-btn-primary:hover {
-            background: #e2e2de;
-            border-color: #e2e2de;
+            opacity: 0.88;
           }
           .cv-pdf-stack {
             max-width: 860px;
@@ -87,7 +86,8 @@ export default function CvPage() {
             background: #ffffff;
             border-radius: 8px;
             overflow: hidden;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.14);
+            border: 1px solid var(--sc-hairline, rgba(20, 20, 20, 0.08));
           }
           .cv-pdf-sheet img {
             width: 100%;
