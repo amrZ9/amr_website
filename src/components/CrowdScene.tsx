@@ -200,12 +200,29 @@ export function CrowdScene({ descId }: CrowdSceneProps) {
       };
     };
 
-    // 18 active walkers distributed cleanly across the 3 depth lanes:
-    // Lane 0 (far back): 6 walkers | Lane 1 (mid): 7 walkers | Lane 2 (front): 5 walkers
-    const laneAssignments: (0 | 1 | 2)[] = [0, 1, 2, 0, 1, 0, 2, 1, 0, 1, 2, 0, 1, 2, 0, 1, 1, 2];
-    const walkers: LiveWalker[] = laneAssignments.map((lane, i) =>
-      spawnWalkerInLane(lane, ((i + 0.5) / laneAssignments.length) * initialW)
+    // Responsive walker density per screen width so small screens stay breathable:
+    // Phone (<640px): 9 walkers (3/lane) | Tablet (<1024px): 12 walkers (4/lane) | Desktop: 18 walkers
+    const getLaneAssignments = (width: number): (0 | 1 | 2)[] => {
+      if (width < 640) return [0, 1, 2, 0, 1, 2, 0, 1, 2];
+      if (width < 1024) return [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2];
+      return [0, 1, 2, 0, 1, 0, 2, 1, 0, 1, 2, 0, 1, 2, 0, 1, 1, 2];
+    };
+
+    const initialLanes = getLaneAssignments(scene.getBoundingClientRect().width || initialW);
+    const walkers: LiveWalker[] = initialLanes.map((lane, i) =>
+      spawnWalkerInLane(lane, ((i + 0.5) / initialLanes.length) * initialW)
     );
+
+    const syncWalkerDensity = (width: number) => {
+      const target = getLaneAssignments(width);
+      while (walkers.length > target.length) {
+        walkers.pop();
+      }
+      while (walkers.length < target.length) {
+        const lane = target[walkers.length];
+        walkers.push(spawnWalkerInLane(lane));
+      }
+    };
 
     // 2 rotating ambient slots (Left & Right) — each holds 10s then slides out & rotates through the ambient pool
     const nextAmbientDef = () => {
@@ -254,6 +271,7 @@ export function CrowdScene({ descId }: CrowdSceneProps) {
         c.width = Math.max(1, Math.floor(rect.width * dpr));
         c.height = Math.max(1, Math.floor(rect.height * dpr));
       });
+      if (rect.width > 0) syncWalkerDensity(rect.width);
     };
 
     const ro = new ResizeObserver(resize);
@@ -655,11 +673,11 @@ export function CrowdScene({ descId }: CrowdSceneProps) {
             : w * 0.5 - targetW * 0.15;
           const bubbleY = isMobileView ? drawY + 42 : drawY + 58;
 
-          if (tHero >= 5.2 && tHero < 6.4) {
+          if (tHero >= 5.3 && tHero < 6.4) {
             drawSpeechBubble(fCtx, bubbleRightX, bubbleY, now / 1000, "Hi...", w, "right");
-          } else if (tHero >= 6.4 && tHero < 7.9) {
+          } else if (tHero >= 6.4 && tHero < 7.6) {
             drawSpeechBubble(fCtx, bubbleRightX, bubbleY, now / 1000, "This is me, Amr.", w, "right");
-          } else if (tHero >= 7.9 && tHero <= 11.2) {
+          } else if (tHero >= 7.6 && tHero <= 8.8) {
             drawSpeechBubble(
               fCtx,
               bubbleRightX,
