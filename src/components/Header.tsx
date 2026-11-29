@@ -38,12 +38,10 @@ export function Header() {
   }, [menuOpen]);
 
   const navLinks = [
-    { label: "Projects", href: "/projects" },
     { label: "About", href: "/about" },
-    { label: "Skills", href: "/skills" },
     { label: "Experience", href: "/experience" },
+    { label: "Projects", href: "/projects" },
     { label: "Blog", href: "/blog" },
-    { label: "Contact", href: "/#contact" },
   ];
 
   return (
@@ -94,10 +92,10 @@ export function Header() {
               >
                 <span className="wave-icon-track">
                   <span>
-                    <Ellipsis size={24} />
+                    {menuOpen ? <X size={22} /> : <Ellipsis size={24} />}
                   </span>
                   <span>
-                    <Ellipsis size={24} />
+                    {menuOpen ? <X size={22} /> : <Ellipsis size={24} />}
                   </span>
                 </span>
               </span>
@@ -114,31 +112,7 @@ export function Header() {
           aria-label="Site navigation"
           className="nav-panel is-open ac-nav-drawer"
         >
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <span className="wordmark-text" style={{ fontWeight: 600 }}>
-              {profile.shortName}
-            </span>
-            <button
-              type="button"
-              onClick={() => setMenuOpen(false)}
-              className="icon-button wave-target"
-              aria-label="Close navigation menu"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "8px",
-                cursor: "pointer",
-              }}
-            >
-              <X size={22} />
-            </button>
-          </div>
+          <div aria-hidden="true" />
 
           <nav
             className="nav-panel-links"
