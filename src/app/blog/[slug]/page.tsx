@@ -14,7 +14,7 @@ import {
   markdownToHtml,
 } from "@/lib/blog";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://amrahmed.com";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://amrz9.com";
 
 export function generateStaticParams() {
   return getAllPosts().map((post) => ({ slug: post.slug }));
@@ -31,19 +31,34 @@ export async function generateMetadata({
     return { title: `Not Found | ${profile.fullName}` };
   }
 
+  const authorName = post.author || profile.fullName;
+  const mergedKeywords = Array.from(
+    new Set([
+      ...(post.primaryKeyword ? [post.primaryKeyword] : []),
+      ...(post.secondaryKeywords || []),
+      ...post.keywords,
+      ...post.tags,
+    ])
+  );
+  const canonicalUrl = `${SITE_URL}/blog/${post.slug}`;
+
   return {
     title: `${post.title} | ${profile.fullName}`,
     description: post.description,
-    keywords: post.keywords.length > 0 ? post.keywords : post.tags,
-    authors: [{ name: profile.fullName }],
+    keywords: mergedKeywords,
+    authors: [{ name: authorName }],
+    alternates: {
+      canonical: canonicalUrl,
+    },
     openGraph: {
       title: post.title,
       description: post.description,
       type: "article",
       publishedTime: post.date,
-      authors: [profile.fullName],
+      modifiedTime: post.updatedAt || post.date,
+      authors: [authorName],
       tags: post.tags,
-      url: `${SITE_URL}/blog/${post.slug}`,
+      url: canonicalUrl,
       ...(post.coverImage ? { images: [{ url: post.coverImage, alt: post.coverAlt || post.title }] } : {}),
     },
     twitter: {
@@ -66,18 +81,28 @@ export default async function BlogPostPage({
   const htmlContent = markdownToHtml(post.content);
   const related = getRelatedPosts(post.slug, post.tags, 2);
 
+  const authorName = post.author || profile.fullName;
+  const allKeywords = Array.from(
+    new Set([
+      ...(post.primaryKeyword ? [post.primaryKeyword] : []),
+      ...(post.secondaryKeywords || []),
+      ...post.keywords,
+    ])
+  );
+
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "BlogPosting",
+    "@type": post.schemaType || "BlogPosting",
     headline: post.title,
     description: post.description,
     datePublished: post.date,
-    dateModified: post.date,
-    keywords: post.keywords.join(", "),
+    dateModified: post.updatedAt || post.date,
+    keywords: allKeywords.join(", "),
+    ...(post.cluster ? { articleSection: post.cluster } : {}),
     url: `${SITE_URL}/blog/${post.slug}`,
     author: {
       "@type": "Person",
-      name: profile.fullName,
+      name: authorName,
       url: SITE_URL,
     },
     publisher: {

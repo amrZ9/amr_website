@@ -3,7 +3,7 @@ import { getAllPosts } from "@/lib/blog";
 
 export const dynamic = "force-static";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://amrahmed.com";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://amrz9.com";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const posts = getAllPosts();
@@ -31,7 +31,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const postRoutes: MetadataRoute.Sitemap = posts.map((post) => ({
     url: `${SITE_URL}/blog/${post.slug}`,
-    lastModified: new Date(`${post.date}T00:00:00`),
+    lastModified: new Date(`${post.updatedAt || post.date}T00:00:00`),
     changeFrequency: "monthly",
     priority: 0.8,
   }));

@@ -6,8 +6,16 @@ export interface BlogPostMeta {
   title: string;
   description: string;
   date: string;
+  updatedAt?: string;
+  author?: string;
   tags: string[];
   keywords: string[];
+  primaryKeyword?: string;
+  secondaryKeywords?: string[];
+  searchIntent?: string;
+  cluster?: string;
+  contentType?: string;
+  schemaType?: string;
   coverImage?: string;
   coverAlt?: string;
   readingTime: string;
@@ -89,8 +97,16 @@ export function getAllPosts(): BlogPostMeta[] {
       title: String(data.title || slug),
       description: String(data.description || ""),
       date: String(data.date || new Date().toISOString().slice(0, 10)),
+      updatedAt: data.updatedAt ? String(data.updatedAt) : undefined,
+      author: data.author ? String(data.author) : undefined,
       tags: Array.isArray(data.tags) ? data.tags : [],
       keywords: Array.isArray(data.keywords) ? data.keywords : [],
+      primaryKeyword: data.primaryKeyword ? String(data.primaryKeyword) : undefined,
+      secondaryKeywords: Array.isArray(data.secondaryKeywords) ? data.secondaryKeywords : undefined,
+      searchIntent: data.searchIntent ? String(data.searchIntent) : undefined,
+      cluster: data.cluster ? String(data.cluster) : undefined,
+      contentType: data.contentType ? String(data.contentType) : undefined,
+      schemaType: data.schemaType ? String(data.schemaType) : undefined,
       coverImage: data.coverImage ? String(data.coverImage) : undefined,
       coverAlt: data.coverAlt ? String(data.coverAlt) : undefined,
       readingTime: estimateReadingTime(content),
@@ -120,8 +136,16 @@ export function getPostBySlug(slug: string): BlogPost | null {
     title: String(data.title || slug),
     description: String(data.description || ""),
     date: String(data.date || new Date().toISOString().slice(0, 10)),
+    updatedAt: data.updatedAt ? String(data.updatedAt) : undefined,
+    author: data.author ? String(data.author) : undefined,
     tags: Array.isArray(data.tags) ? data.tags : [],
     keywords: Array.isArray(data.keywords) ? data.keywords : [],
+    primaryKeyword: data.primaryKeyword ? String(data.primaryKeyword) : undefined,
+    secondaryKeywords: Array.isArray(data.secondaryKeywords) ? data.secondaryKeywords : undefined,
+    searchIntent: data.searchIntent ? String(data.searchIntent) : undefined,
+    cluster: data.cluster ? String(data.cluster) : undefined,
+    contentType: data.contentType ? String(data.contentType) : undefined,
+    schemaType: data.schemaType ? String(data.schemaType) : undefined,
     coverImage: data.coverImage ? String(data.coverImage) : undefined,
     coverAlt: data.coverAlt ? String(data.coverAlt) : undefined,
     readingTime: estimateReadingTime(content),
