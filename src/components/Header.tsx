@@ -7,13 +7,11 @@ import { WaveText } from "./WaveText";
 
 export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState(true);
 
   useEffect(() => {
     const saved = localStorage.getItem("theme");
-    const prefersDark =
-      saved === "dark" ||
-      (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    const prefersDark = saved ? saved === "dark" : true;
     setIsDark(prefersDark);
     document.documentElement.setAttribute(
       "data-theme",

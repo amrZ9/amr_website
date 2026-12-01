@@ -5,6 +5,7 @@ import { GA_MEASUREMENT_ID } from "@/lib/analytics";
 import "./globals.css";
 import "./artcraft-motion.css";
 import "./blog.css";
+import "./midnight-atmosphere.css";
 
 export const metadata: Metadata = {
   title: profile.meta.title,
@@ -22,6 +23,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-theme="dark"
       style={{ ["--font-space-grotesk" as string]: "'Space Grotesk', sans-serif" }}
     >
       <body>

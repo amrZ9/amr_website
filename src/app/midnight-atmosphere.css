@@ -1,0 +1,533 @@
+/* ==========================================================================
+   Midnight Atmosphere — Visual Identity System
+   Predominantly black foundation with subtle deep-blue atmospheric areas.
+   Centralized CSS variables + theme-consistent atmospheric placement.
+   ========================================================================== */
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Core Midnight Atmosphere — Light Mode */
+  --ma-bg: #f3f5f7;
+  --ma-surface: #e8edf2;
+  --ma-surface-elevated: #dce4ec;
+  --ma-border: #c9d4e0;
+  --ma-ink: #111820;
+  --ma-ink-soft: #59697a;
+  --ma-accent: #315f8b;
+  --ma-accent-ink: #f3f5f7;
+  --ma-atmo-blue: #17283d;
+  --ma-atmo-rgb: 35, 76, 122;
+  --ma-atmo-soft-rgb: 49, 95, 139;
+
+  /* Button system — Light Mode */
+  --ma-btn-primary-bg: #17283d;
+  --ma-btn-primary-hover: #203753;
+  --ma-btn-primary-border: #2c4768;
+  --ma-btn-primary-ink: #f1f4f8;
+  --ma-btn-secondary-bg: #e8edf2;
+  --ma-btn-secondary-hover: #dce4ec;
+  --ma-btn-outline-border: #496b91;
+  --ma-btn-outline-ink: #315f8b;
+
+  /* Atmospheric opacities (light mode: rich architectural deep-blue presence) */
+  --ma-atmo-hero-a: 0.28;
+  --ma-atmo-hero-b: 0.19;
+  --ma-atmo-section-a: 0.22;
+  --ma-atmo-projects-a: 0.25;
+  --ma-atmo-contact-a: 0.3;
+
+  /* Map to existing site tokens */
+  --sc-canvas: var(--ma-bg);
+  --sc-surface: var(--ma-surface);
+  --surface-strong: var(--ma-surface-elevated);
+  --accent-wash: var(--ma-surface-elevated);
+  --line: var(--ma-border);
+  --sc-ink: var(--ma-ink);
+  --sc-ink-soft: var(--ma-ink-soft);
+  --sc-accent: var(--ma-accent);
+  --sc-accent-ink: var(--ma-accent-ink);
+  --background: var(--ma-bg);
+  --foreground: var(--ma-ink);
+  --image-shadow: 0 18px 44px -22px rgba(17, 24, 32, 0.22);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Core Midnight Atmosphere — Dark Mode (Primary Theme) */
+  --ma-bg: #080a0f;
+  --ma-surface: #111722;
+  --ma-surface-elevated: #182536;
+  --ma-border: #263447;
+  --ma-ink: #f1f4f8;
+  --ma-ink-soft: #a3b0c2;
+  --ma-accent: #78a6d1;
+  --ma-accent-ink: #080a0f;
+  --ma-atmo-blue: #17283d;
+  --ma-atmo-rgb: 23, 40, 61;
+  --ma-atmo-soft-rgb: 120, 166, 209;
+
+  /* Button system — Dark Mode */
+  --ma-btn-primary-bg: #17283d;
+  --ma-btn-primary-hover: #1f3550;
+  --ma-btn-primary-border: #2c4768;
+  --ma-btn-primary-ink: #f1f4f8;
+  --ma-btn-secondary-bg: #111722;
+  --ma-btn-secondary-hover: #182536;
+  --ma-btn-outline-border: #496b91;
+  --ma-btn-outline-ink: #78a6d1;
+
+  /* Atmospheric opacities (dark mode: ambient deep-blue emerging from black) */
+  --ma-atmo-hero-a: 0.78;
+  --ma-atmo-hero-b: 0.44;
+  --ma-atmo-section-a: 0.56;
+  --ma-atmo-projects-a: 0.62;
+  --ma-atmo-contact-a: 0.74;
+
+  /* Map to existing site tokens */
+  --sc-canvas: var(--ma-bg);
+  --sc-surface: var(--ma-surface);
+  --surface-strong: var(--ma-surface-elevated);
+  --accent-wash: #152233;
+  --line: var(--ma-border);
+  --sc-ink: var(--ma-ink);
+  --sc-ink-soft: var(--ma-ink-soft);
+  --sc-accent: var(--ma-accent);
+  --sc-accent-ink: var(--ma-accent-ink);
+  --background: var(--ma-bg);
+  --foreground: var(--ma-ink);
+  --image-shadow: 0 22px 52px -24px rgba(0, 0, 0, 0.75);
+}
+
+/* Subtle grain adaptation */
+:root[data-theme="dark"] body::before {
+  opacity: 0.14;
+}
+
+/* Preloader aligned to #080A0F */
+.ac-preloader {
+  background: #080a0f;
+  color: #f1f4f8;
+}
+.ac-preloader-cursor {
+  background: #78a6d1;
+}
+
+/* Floating Header Pill & Navigation Controls */
+.site-header {
+  color: #f1f4f8;
+}
+.header-inner {
+  background: #0c1018;
+  border: 1px solid #263447;
+  box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55);
+}
+.theme-toggle {
+  background: #111722;
+  border: 1px solid #263447;
+  color: #f1f4f8;
+  transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+.theme-toggle:hover {
+  background: #182536;
+  border-color: #496b91;
+  transform: translateY(-1px);
+}
+.nav-menu-trigger {
+  background: var(--ma-btn-primary-bg);
+  color: var(--ma-btn-primary-ink);
+  border: 1px solid var(--ma-btn-primary-border);
+  transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+.nav-menu-trigger:hover {
+  background: var(--ma-btn-primary-hover);
+  border-color: #496b91;
+  transform: translateY(-1px);
+}
+
+/* Nav Drawer — theme-aware + unified midnight-blue controls */
+.nav-panel-links a:hover,
+.nav-menu-primary a:hover {
+  color: var(--sc-accent);
+}
+.nav-close-circle,
+.nav-panel-socials a {
+  background: var(--ma-btn-primary-bg);
+  color: var(--ma-btn-primary-ink);
+  border: 1px solid var(--ma-btn-primary-border);
+}
+.nav-panel-socials a:hover {
+  background: var(--ma-btn-primary-hover);
+  border-color: #496b91;
+  color: var(--ma-btn-primary-ink);
+}
+
+/* ==========================================================================
+   Atmospheric Blue Layers (identical placement in Dark & Light modes)
+   All pseudo-elements are pointer-events: none and clipped safely.
+   ========================================================================== */
+
+/* 1. Hero — subtle deep-blue ambient light emerging behind composition */
+.about-section {
+  position: relative;
+  overflow-x: clip;
+}
+
+.hero {
+  position: relative;
+  isolation: isolate;
+}
+
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: -8% -6% -12%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      76% 58% at 50% 24%,
+      rgba(var(--ma-atmo-rgb), var(--ma-atmo-hero-a)) 0%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-hero-a) * 0.42)) 42%,
+      transparent 74%
+    ),
+    radial-gradient(
+      54% 46% at 80% 72%,
+      rgba(var(--ma-atmo-rgb), var(--ma-atmo-hero-b)) 0%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-hero-b) * 0.35)) 46%,
+      transparent 76%
+    );
+}
+
+.hero-focus {
+  color: var(--sc-accent);
+}
+
+.hero-portrait-link {
+  border: 1px solid var(--line);
+}
+
+/* 2. Biography — subtle distinction from hero + blue hierarchy */
+.biography {
+  position: relative;
+  isolation: isolate;
+}
+
+.biography::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(50% - 50vw);
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      180deg,
+      transparent 0%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-section-a) * 0.38)) 18%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-section-a) * 0.2)) 82%,
+      transparent 100%
+    );
+}
+
+.bio-current {
+  border-top: 1px solid var(--line);
+}
+
+.bio-current > span {
+  color: var(--sc-accent);
+}
+
+/* Primary, Secondary & Outline Buttons — tactile machined finish */
+.bio-projects,
+.draft-button,
+.route-switch button[aria-pressed="true"] {
+  background: linear-gradient(180deg, #1e3450 0%, #142336 100%);
+  color: var(--ma-btn-primary-ink);
+  border: 1px solid #2e4b6e;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 10px 26px -12px rgba(4, 10, 20, 0.72);
+  transition: background 0.22s var(--ease), border-color 0.22s var(--ease), box-shadow 0.22s var(--ease), transform 0.22s var(--ease);
+}
+.bio-projects:hover,
+.draft-button:hover,
+.route-switch button[aria-pressed="true"]:hover {
+  background: linear-gradient(180deg, #243e60 0%, #182b42 100%);
+  color: var(--ma-btn-primary-ink);
+  border-color: #496b91;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 14px 30px -12px rgba(10, 24, 44, 0.78);
+  transform: translateY(-1px);
+}
+
+.bio-actions a:not(.bio-projects) {
+  background: transparent;
+  border: 1px solid var(--ma-btn-outline-border);
+  color: var(--ma-btn-outline-ink);
+  transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+.bio-actions a:not(.bio-projects):hover {
+  background: rgba(23, 40, 61, 0.14);
+  border-color: var(--sc-accent);
+  transform: translateY(-1px);
+}
+
+.icon-button:not(.theme-toggle):not(.nav-menu-trigger),
+.copy-email,
+.project-panel-toolbar button {
+  background: var(--ma-btn-secondary-bg);
+  border: 1px solid var(--line);
+  color: var(--sc-ink);
+  transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+.icon-button:not(.theme-toggle):not(.nav-menu-trigger):hover,
+.copy-email:hover,
+.project-panel-toolbar button:hover {
+  background: var(--ma-btn-secondary-hover);
+  border-color: var(--ma-btn-outline-border);
+  transform: translateY(-1px);
+}
+
+.text-link > svg:last-child {
+  border-color: var(--ma-btn-outline-border);
+  color: var(--ma-btn-outline-ink);
+}
+.text-link:hover > svg:last-child {
+  border-color: var(--sc-accent);
+  background: rgba(23, 40, 61, 0.14);
+}
+
+/* 3. Projects — full-bleed seamless atmospheric wash (no vertical seam) */
+.projects-section {
+  position: relative;
+  isolation: isolate;
+}
+
+.projects-section::before {
+  content: "";
+  position: absolute;
+  inset: -6% calc(50% - 50vw);
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      62% 54% at 24% 36%,
+      rgba(var(--ma-atmo-rgb), var(--ma-atmo-projects-a)) 0%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-projects-a) * 0.38)) 44%,
+      transparent 74%
+    ),
+    radial-gradient(
+      52% 46% at 80% 72%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-projects-a) * 0.72)) 0%,
+      transparent 72%
+    );
+}
+
+/* Layered blue-grey folder depth with subtle per-folder variation */
+.project-folder .folder-back {
+  background: var(--surface-strong);
+  border-color: var(--line);
+}
+.project-folder .folder-front {
+  border-color: var(--line);
+}
+.project-folder:hover .folder-front,
+.project-folder[aria-expanded="true"] .folder-front {
+  border-color: var(--sc-accent);
+}
+.project-folder .folder-open-icon {
+  background: var(--ma-btn-primary-bg);
+  color: var(--ma-btn-primary-ink);
+  border: 1px solid var(--ma-btn-primary-border);
+  transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+.project-folder:hover .folder-open-icon,
+.project-folder[aria-expanded="true"] .folder-open-icon {
+  background: var(--ma-btn-primary-hover);
+  border-color: #496b91;
+}
+.folder-caption-action {
+  color: var(--ma-btn-outline-ink);
+}
+
+/* Subtle distinct blue-grey tones per folder (dark mode) */
+:root[data-theme="dark"] .project-folder:nth-child(3n + 1) .folder-front {
+  background: color-mix(in oklab, #141e2e 82%, transparent);
+}
+:root[data-theme="dark"] .project-folder:nth-child(3n + 2) .folder-front {
+  background: color-mix(in oklab, #182536 82%, transparent);
+}
+:root[data-theme="dark"] .project-folder:nth-child(3n + 3) .folder-front {
+  background: color-mix(in oklab, #111824 86%, transparent);
+}
+
+/* Subtle distinct blue-grey tones per folder (light mode) */
+:root[data-theme="light"] .project-folder .folder-front {
+  box-shadow: 0 20px 36px -22px rgba(23, 40, 61, 0.28);
+}
+:root[data-theme="light"] .project-folder:nth-child(3n + 1) .folder-front {
+  background: color-mix(in oklab, #dce6f0 86%, transparent);
+}
+:root[data-theme="light"] .project-folder:nth-child(3n + 2) .folder-front {
+  background: color-mix(in oklab, #d3dfec 86%, transparent);
+}
+:root[data-theme="light"] .project-folder:nth-child(3n + 3) .folder-front {
+  background: color-mix(in oklab, #e3ebf3 88%, transparent);
+}
+
+/* 4. Capabilities / Tools — open editorial layout + seamless ambient light */
+.skills-section {
+  position: relative;
+  isolation: isolate;
+  border-top: 1px solid var(--line);
+}
+
+.skills-section::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(50% - 50vw);
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      64% 58% at 76% 42%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-contact-a) * 0.72)) 0%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-contact-a) * 0.28)) 46%,
+      transparent 76%
+    );
+}
+
+.skills-specimen {
+  background: transparent;
+  border: 0;
+}
+
+.skills-specimen-note {
+  color: var(--sc-ink-soft);
+}
+
+/* Capabilities chips — frosted midnight glass + machined featured chips */
+.skills-type-mosaic li {
+  background: color-mix(in oklab, var(--sc-surface) 78%, transparent) !important;
+  color: var(--sc-ink) !important;
+  border: 1px solid var(--line) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 6px 16px -10px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.22s var(--ease), background-color 0.22s var(--ease), transform 0.22s var(--ease), box-shadow 0.22s var(--ease);
+}
+
+:root[data-theme="light"] .skills-type-mosaic li {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 6px 16px -12px rgba(23, 40, 61, 0.18);
+}
+
+.skills-type-mosaic li:hover {
+  border-color: #496b91 !important;
+  transform: translateY(-1px);
+}
+
+.skills-type-mosaic li:nth-child(4n + 1) {
+  background: linear-gradient(180deg, #1e3450 0%, #142336 100%) !important;
+  color: #f1f4f8 !important;
+  border-color: #2e4b6e !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 10px 22px -12px rgba(4, 10, 20, 0.65);
+}
+
+.skills-type-mosaic li:nth-child(4n + 1):hover {
+  background: linear-gradient(180deg, #243e60 0%, #182b42 100%) !important;
+  border-color: #496b91 !important;
+}
+
+/* 5. Contact — visually distinctive atmospheric section */
+.contact-section {
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+  border-top: 1px solid var(--line);
+}
+
+.contact-section::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      72% 66% at 18% 72%,
+      rgba(var(--ma-atmo-rgb), var(--ma-atmo-contact-a)) 0%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-contact-a) * 0.4)) 45%,
+      transparent 76%
+    ),
+    radial-gradient(
+      52% 48% at 86% 24%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-contact-a) * 0.65)) 0%,
+      transparent 72%
+    );
+}
+
+.contact-form input:focus,
+.contact-form textarea:focus {
+  outline-color: var(--sc-accent);
+  border-color: var(--sc-accent);
+}
+
+/* 6. Footer — dark Midnight Atmosphere foundation */
+.site-footer {
+  background: #080a0f;
+  color: #f1f4f8;
+  border-top: 1px solid #263447;
+}
+.footer-identity > p,
+.footer-top nav > p,
+.footer-contact > p,
+.footer-contact > span {
+  color: #a3b0c2;
+}
+.footer-top nav a:hover {
+  text-decoration-color: #78a6d1;
+}
+
+/* About page & Subpages — same full-bleed Midnight Atmosphere direction */
+.about-page {
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+}
+
+.about-page::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      68% 54% at 18% 22%,
+      rgba(var(--ma-atmo-rgb), var(--ma-atmo-contact-a)) 0%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-contact-a) * 0.36)) 46%,
+      transparent 76%
+    ),
+    radial-gradient(
+      56% 52% at 84% 74%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-contact-a) * 0.78)) 0%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-contact-a) * 0.24)) 48%,
+      transparent 76%
+    );
+}
+
+.about-eyebrow {
+  color: var(--sc-accent);
+}
+.about-progress span {
+  background: var(--sc-accent);
+}
