@@ -481,30 +481,74 @@
   border-color: var(--sc-accent);
 }
 
-/* 6. Footer — dark Midnight Atmosphere foundation */
+/* 6. Footer — Midnight Atmosphere foundation + ambient blue glow & machined controls */
 .site-footer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   background: #080a0f;
   color: #f1f4f8;
   border-top: 1px solid #263447;
 }
+
+.site-footer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      64% 72% at 14% 24%,
+      rgba(23, 40, 61, 0.72) 0%,
+      rgba(23, 40, 61, 0.28) 46%,
+      transparent 76%
+    ),
+    radial-gradient(
+      52% 64% at 88% 82%,
+      rgba(23, 40, 61, 0.52) 0%,
+      transparent 74%
+    );
+}
+
 .footer-identity > p,
 .footer-top nav > p,
 .footer-contact > p,
 .footer-contact > span {
   color: #a3b0c2;
 }
+
+.site-footer a:hover {
+  color: #78a6d1;
+}
+
 .footer-top nav a:hover {
   text-decoration-color: #78a6d1;
 }
 
-/* About page & Subpages — same full-bleed Midnight Atmosphere direction */
-.about-page {
-  position: relative;
-  isolation: isolate;
-  overflow-x: clip;
+.site-footer .footer-socials a,
+.site-footer .social-circle,
+.site-footer ul a[aria-label] {
+  background: linear-gradient(180deg, #162336 0%, #0f1826 100%);
+  border: 1px solid #263447;
+  color: #f1f4f8;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 6px 16px -10px rgba(0, 0, 0, 0.65);
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease), color 0.2s var(--ease);
 }
 
-.about-page::before {
+.site-footer .footer-socials a:hover,
+.site-footer .social-circle:hover,
+.site-footer ul a[aria-label]:hover {
+  background: linear-gradient(180deg, #1f3550 0%, #142336 100%);
+  border-color: #496b91;
+  color: #f1f4f8;
+  transform: translateY(-2px);
+}
+
+/* Universal Midnight Atmosphere ambient layer across all pages */
+body::after {
   content: "";
   position: fixed;
   inset: 0;
@@ -512,15 +556,15 @@
   pointer-events: none;
   background:
     radial-gradient(
-      68% 54% at 18% 22%,
-      rgba(var(--ma-atmo-rgb), var(--ma-atmo-contact-a)) 0%,
-      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-contact-a) * 0.36)) 46%,
+      68% 54% at 16% 20%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-contact-a) * 0.72)) 0%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-contact-a) * 0.28)) 46%,
       transparent 76%
     ),
     radial-gradient(
-      56% 52% at 84% 74%,
-      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-contact-a) * 0.78)) 0%,
-      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-contact-a) * 0.24)) 48%,
+      56% 52% at 86% 78%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-contact-a) * 0.56)) 0%,
+      rgba(var(--ma-atmo-rgb), calc(var(--ma-atmo-contact-a) * 0.18)) 48%,
       transparent 76%
     );
 }
