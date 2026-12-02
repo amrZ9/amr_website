@@ -9,20 +9,29 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isDark, setIsDark] = useState(true);
 
+  const applyTheme = (dark: boolean) => {
+    const theme = dark ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", theme);
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "color-scheme";
+      document.head.appendChild(meta);
+    }
+    meta.content = theme;
+  };
+
   useEffect(() => {
     const saved = localStorage.getItem("theme");
     const prefersDark = saved ? saved === "dark" : true;
     setIsDark(prefersDark);
-    document.documentElement.setAttribute(
-      "data-theme",
-      prefersDark ? "dark" : "light"
-    );
+    applyTheme(prefersDark);
   }, []);
 
   const toggleTheme = () => {
     const next = !isDark;
     setIsDark(next);
-    document.documentElement.setAttribute("data-theme", next ? "dark" : "light");
+    applyTheme(next);
     localStorage.setItem("theme", next ? "dark" : "light");
   };
 

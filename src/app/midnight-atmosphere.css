@@ -186,6 +186,8 @@
   inset: -8% -6% -12%;
   z-index: 0;
   pointer-events: none;
+  will-change: transform, opacity;
+  animation: ma-drift-primary 22s ease-in-out infinite;
   background:
     radial-gradient(
       76% 58% at 50% 24%,
@@ -547,13 +549,53 @@
   transform: translateY(-2px);
 }
 
+@keyframes ma-drift-primary {
+  0% {
+    transform: translate3d(-2%, -1.5%, 0) scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate3d(2.5%, 2%, 0) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-2%, -1.5%, 0) scale(1);
+    opacity: 0.92;
+  }
+}
+
+@keyframes ma-drift-ambient {
+  0% {
+    transform: translate3d(0%, 0%, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(2.5%, -2%, 0) scale(1.05);
+  }
+  66% {
+    transform: translate3d(-2%, 2.5%, 0) scale(1.03);
+  }
+  100% {
+    transform: translate3d(0%, 0%, 0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero::before,
+  body::after,
+  .contact-section::before {
+    animation: none !important;
+  }
+}
+
 /* Universal Midnight Atmosphere ambient layer across all pages */
 body::after {
   content: "";
   position: fixed;
-  inset: 0;
+  inset: -6%;
   z-index: -1;
   pointer-events: none;
+  will-change: transform;
+  animation: ma-drift-ambient 26s ease-in-out infinite;
   background:
     radial-gradient(
       68% 54% at 16% 20%,

@@ -79,6 +79,9 @@ export default function RootLayout({
       data-theme="dark"
       style={{ ["--font-space-grotesk" as string]: "'Space Grotesk', sans-serif" }}
     >
+      <head>
+        <meta name="color-scheme" content="dark light" />
+      </head>
       <body>
         <script
           type="application/ld+json"
