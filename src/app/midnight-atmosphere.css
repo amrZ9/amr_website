@@ -611,6 +611,15 @@ body::after {
     );
 }
 
+/* Experience timeline — seamless transparent stops (no opaque rectangle cutouts) */
+.experience-section .journey-stop,
+.experience-section .journey-stop-body,
+.experience-section .journey-stop-content,
+.experience-section .journey-stop-card {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
 .about-eyebrow {
   color: var(--sc-accent);
 }
