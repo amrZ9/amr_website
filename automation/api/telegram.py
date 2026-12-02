@@ -91,16 +91,26 @@ def call_gemini(prompt: str, audio_bytes: Optional[bytes] = None, audio_mime: st
         })
     parts.append({"text": prompt})
 
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}"
-    )
-    body = {
-        "system_instruction": {"parts": [{"text": AMR_VOICE_AND_DISCOVERY_SYSTEM_PROMPT}]},
-        "contents": [{"role": "user", "parts": parts}],
-        "generationConfig": {"response_mime_type": "application/json"},
-    }
-    resp = requests.post(url, json=body, timeout=50)
+    models_to_try = [GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.0-flash"]
+    seen = set()
+    resp = None
+    for model in models_to_try:
+        if model in seen:
+            continue
+        seen.add(model)
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model}:generateContent?key={GEMINI_API_KEY}"
+        )
+        body = {
+            "system_instruction": {"parts": [{"text": AMR_VOICE_AND_DISCOVERY_SYSTEM_PROMPT}]},
+            "contents": [{"role": "user", "parts": parts}],
+            "generationConfig": {"response_mime_type": "application/json"},
+        }
+        resp = requests.post(url, json=body, timeout=50)
+        if resp.status_code != 404:
+            break
+    assert resp is not None
     resp.raise_for_status()
     raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
     raw_text = re.sub(r"^```json\s*|\s*```$", "", raw_text, flags=re.DOTALL)
@@ -366,7 +376,8 @@ class handler(BaseHTTPRequestHandler):
                 or update.get("callback_query", {}).get("message", {}).get("chat", {}).get("id")
             )
             if chat_id:
-                tg_send(chat_id, f"⚠️ Error: <code>{str(exc)[:300]}</code>")
+                safe_err = re.sub(r"key=[^&\s]+", "key=***", str(exc))
+                tg_send(chat_id, f"⚠️ Error: <code>{safe_err[:300]}</code>")
 
         return self._ok()
 
