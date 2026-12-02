@@ -15,7 +15,18 @@ interface NpcProfile {
 
 type HubState = Record<string, NpcProfile>;
 
-const STORAGE_KEY = "amrz9_npc_hub_v2";
+const STORAGE_KEY = "amrz9_npc_hub_v3";
+
+const WORLD_BY_SPRITE = new Map(
+  (neighborhoodWorld.npcs as Array<{
+    npcId: string;
+    spriteId: string;
+    name: string;
+    story: string;
+    connections: string[];
+    topics?: string[];
+  }>).map((n) => [n.spriteId, n])
+);
 
 const DEFAULT_HUB: HubState = Object.fromEntries(
   (neighborhoodWorld.npcs as Array<{
@@ -38,14 +49,17 @@ const DEFAULT_HUB: HubState = Object.fromEntries(
 export default function NpcHubPage() {
   const roster = useMemo(
     () =>
-      STREET_NPCS.map((npc, idx) => ({
-        npcId: `NPC-${String(idx + 1).padStart(2, "0")}`,
-        id: npc.id,
-        defaultLabel: npc.name,
-        behavior: npc.behavior,
-        image: npc.frames[0],
-        frameCount: npc.frames.length,
-      })),
+      STREET_NPCS.map((npc, idx) => {
+        const meta = WORLD_BY_SPRITE.get(npc.id);
+        return {
+          npcId: meta?.npcId ?? `NPC-${String(idx + 1).padStart(2, "0")}`,
+          id: npc.id,
+          defaultLabel: meta?.name ?? npc.name,
+          behavior: npc.behavior,
+          image: npc.frames[0],
+          frameCount: npc.frames.length,
+        };
+      }),
     []
   );
 
@@ -170,8 +184,8 @@ export default function NpcHubPage() {
     <main
       style={{
         minHeight: "100vh",
-        background: "#f8f7f4",
-        color: "#141414",
+        background: "transparent",
+        color: "var(--sc-ink)",
         padding: "32px 24px 80px",
         fontFamily: "var(--font-space-grotesk), system-ui, sans-serif",
       }}
@@ -186,7 +200,7 @@ export default function NpcHubPage() {
             alignItems: "center",
             gap: 16,
             paddingBottom: 24,
-            borderBottom: "1px solid #e2e0da",
+            borderBottom: "1px solid var(--line)",
             marginBottom: 24,
           }}
         >
@@ -198,7 +212,7 @@ export default function NpcHubPage() {
                 alignItems: "center",
                 gap: 6,
                 fontSize: 13,
-                color: "#666",
+                color: "var(--sc-ink-soft)",
                 marginBottom: 8,
               }}
             >
@@ -214,7 +228,7 @@ export default function NpcHubPage() {
             >
               NPC Hub.
             </h1>
-            <p style={{ color: "#555", fontSize: 14, marginTop: 4 }}>
+            <p style={{ color: "var(--sc-ink-soft)", fontSize: 14, marginTop: 4 }}>
               {roster.length} characters · {filledCount} customized · Auto-saved in your browser
             </p>
           </div>
@@ -229,9 +243,9 @@ export default function NpcHubPage() {
                 gap: 8,
                 padding: "10px 16px",
                 borderRadius: 999,
-                border: "1px solid #141414",
-                background: "#fff",
-                color: "#141414",
+                border: "1px solid var(--ma-btn-outline-border, #496b91)",
+                background: "var(--ma-btn-secondary-bg, var(--sc-surface))",
+                color: "var(--sc-ink)",
                 fontSize: 13,
                 fontWeight: 600,
                 cursor: "pointer",
@@ -250,9 +264,9 @@ export default function NpcHubPage() {
                 gap: 8,
                 padding: "10px 18px",
                 borderRadius: 999,
-                border: "1px solid #141414",
-                background: "#141414",
-                color: "#fff",
+                border: "1px solid var(--ma-btn-primary-border, #2c4768)",
+                background: "var(--ma-btn-primary-bg, #17283d)",
+                color: "var(--ma-btn-primary-ink, #f1f4f8)",
                 fontSize: 13,
                 fontWeight: 600,
                 cursor: "pointer",
@@ -272,9 +286,9 @@ export default function NpcHubPage() {
                 gap: 6,
                 padding: "10px 12px",
                 borderRadius: 999,
-                border: "1px solid #d4d2cc",
+                border: "1px solid var(--line)",
                 background: "transparent",
-                color: "#666",
+                color: "var(--sc-ink-soft)",
                 fontSize: 13,
                 cursor: "pointer",
               }}
@@ -308,9 +322,9 @@ export default function NpcHubPage() {
                   fontWeight: 600,
                   textTransform: "capitalize",
                   cursor: "pointer",
-                  border: "1px solid #141414",
-                  background: filter === tab ? "#141414" : "#fff",
-                  color: filter === tab ? "#fff" : "#141414",
+                  border: filter === tab ? "1px solid var(--ma-btn-primary-border, #2c4768)" : "1px solid var(--line)",
+                  background: filter === tab ? "var(--ma-btn-primary-bg, #17283d)" : "var(--sc-surface)",
+                  color: filter === tab ? "var(--ma-btn-primary-ink, #f1f4f8)" : "var(--sc-ink)",
                 }}
               >
                 {tab}
@@ -326,8 +340,9 @@ export default function NpcHubPage() {
             style={{
               padding: "9px 14px",
               borderRadius: 999,
-              border: "1px solid #d4d2cc",
-              background: "#fff",
+              border: "1px solid var(--line)",
+              background: "var(--sc-surface)",
+              color: "var(--sc-ink)",
               fontSize: 13,
               minWidth: 260,
               outline: "none",
@@ -349,13 +364,14 @@ export default function NpcHubPage() {
               <article
                 key={item.npcId}
                 style={{
-                  background: "#fff",
-                  border: "1px solid #e2e0da",
+                  background: "color-mix(in oklab, var(--sc-surface) 82%, transparent)",
+                  border: "1px solid var(--line)",
                   borderRadius: 16,
                   padding: 16,
                   display: "flex",
                   flexDirection: "column",
                   gap: 12,
+                  backdropFilter: "blur(8px)",
                 }}
               >
                 {/* Top Row: Face crop + ID */}
@@ -365,8 +381,8 @@ export default function NpcHubPage() {
                       width: 82,
                       height: 82,
                       borderRadius: 14,
-                      background: "#f4f3ef",
-                      border: "1px solid #e5e4df",
+                      background: "var(--surface-strong)",
+                      border: "1px solid var(--line)",
                       overflow: "hidden",
                       flexShrink: 0,
                       display: "flex",
@@ -401,8 +417,8 @@ export default function NpcHubPage() {
                           fontWeight: 700,
                           padding: "3px 8px",
                           borderRadius: 6,
-                          background: "#141414",
-                          color: "#fff",
+                          background: "var(--ma-btn-primary-bg, #17283d)",
+                          color: "var(--ma-btn-primary-ink, #f1f4f8)",
                           letterSpacing: "0.04em",
                         }}
                       >
