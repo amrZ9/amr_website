@@ -14,7 +14,7 @@ import {
   markdownToHtml,
 } from "@/lib/blog";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://amrz9.com";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.amrz9.com";
 
 export function generateStaticParams() {
   return getAllPosts().map((post) => ({ slug: post.slug }));

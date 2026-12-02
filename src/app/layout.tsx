@@ -7,12 +7,65 @@ import "./artcraft-motion.css";
 import "./blog.css";
 import "./midnight-atmosphere.css";
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.amrz9.com";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: profile.meta.title,
   description: profile.meta.description,
   icons: {
     icon: "/icon.svg",
   },
+  openGraph: {
+    title: profile.meta.title,
+    description: profile.meta.description,
+    url: SITE_URL,
+    siteName: profile.fullName,
+    type: "website",
+  },
+};
+
+const siteJsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": `${SITE_URL}/#person`,
+      name: profile.fullName,
+      alternateName: ["Amr Ahmed", "AMRz9"],
+      url: SITE_URL,
+      email: `mailto:${profile.email}`,
+      jobTitle: "Growth & Marketing Strategist & Founder",
+      worksFor: {
+        "@type": "Organization",
+        name: "DAZU (Bright Creations)",
+      },
+      knowsAbout: [
+        "Growth Strategy",
+        "Marketing Strategy",
+        "Product Building",
+        "AI-Assisted Product Development",
+        "Go-to-Market Planning",
+        "Venture Building",
+      ],
+      sameAs: [
+        "https://www.linkedin.com/in/amr-z9/",
+        "https://x.com/Amr_z9",
+        "https://www.instagram.com/amr_z9/",
+        "https://t.me/amr_be9",
+      ],
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      url: SITE_URL,
+      name: "AMRz9 — Amr Ahmed A.Aziz",
+      description: profile.meta.description,
+      publisher: {
+        "@id": `${SITE_URL}/#person`,
+      },
+    },
+  ],
 };
 
 export default function RootLayout({
@@ -27,6 +80,10 @@ export default function RootLayout({
       style={{ ["--font-space-grotesk" as string]: "'Space Grotesk', sans-serif" }}
     >
       <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd) }}
+        />
         <Script
           src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
           strategy="afterInteractive"
