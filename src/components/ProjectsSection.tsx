@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, FolderOpen, X } from "lucide-react";
 import { profile, ProjectItem } from "@/data/profile";
@@ -10,6 +10,8 @@ import { trackEvent } from "@/lib/analytics";
 export function ProjectsSection() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -19,12 +21,16 @@ export function ProjectsSection() {
 
   useEffect(() => {
     if (!activeProject) return;
+    previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
+    closeButtonRef.current?.focus();
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setActiveId(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
+      previouslyFocusedRef.current?.focus?.();
     };
   }, [activeProject]);
 
@@ -248,6 +254,7 @@ export function ProjectsSection() {
                   }}
                 >
                   <button
+                    ref={closeButtonRef}
                     type="button"
                     onClick={() => setActiveId(null)}
                     className="icon-button"

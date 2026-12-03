@@ -7,9 +7,22 @@ export function Preloader() {
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) {
+    let seen = false;
+    try {
+      seen = window.sessionStorage.getItem("amrz9_preloader_seen") === "1";
+    } catch {
+      seen = false;
+    }
+
+    if (reduce || seen) {
       setPhase("done");
       return;
+    }
+
+    try {
+      window.sessionStorage.setItem("amrz9_preloader_seen", "1");
+    } catch {
+      // Ignore storage errors in restricted contexts
     }
 
     const t1 = window.setTimeout(() => setPhase("bright"), 240);

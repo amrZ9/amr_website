@@ -342,7 +342,7 @@ export function AboutPageContent() {
               <div className="about-venture-block">
                 <h3 className="about-venture-title">
                   <a
-                    href="https://egy-v-sable.vercel.app/booking"
+                    href="https://egy-v-sable.vercel.app/"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="about-story-link"

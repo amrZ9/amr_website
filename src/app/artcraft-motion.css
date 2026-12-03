@@ -708,3 +708,26 @@
     color: #b5b5b5;
   }
 }
+
+/* Match .bio-introduction h1 styling to the original h2 display scale */
+.bio-introduction h1 {
+  letter-spacing: -0.04em;
+  margin: 0;
+  font-family: inherit;
+  font-size: clamp(64px, 6.6vw, 96px);
+  font-weight: 700;
+  line-height: 0.98;
+}
+@media (max-width: 1100px) {
+  .bio-introduction h1 {
+    font-size: 72px;
+  }
+}
+@media (max-width: 700px) {
+  .bio-introduction h1 {
+    font-size: clamp(56px, 12vw, 76px);
+  }
+  .bio-introduction h1 br {
+    display: none;
+  }
+}

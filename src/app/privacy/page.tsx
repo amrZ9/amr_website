@@ -1,6 +1,15 @@
 import React from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { profile } from "@/data/profile";
+
+export const metadata: Metadata = {
+  title: "Privacy | Amr Ahmed",
+  description: "Privacy notice for amrz9.com, the personal website of Amr Ahmed A.Aziz.",
+  alternates: {
+    canonical: "/privacy",
+  },
+};
 
 export default function PrivacyPage() {
   return (

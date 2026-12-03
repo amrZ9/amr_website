@@ -22,9 +22,36 @@ export function EducationSection() {
   const [sub1, sub2] = profile.educationSubheading.split("\n");
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [query, setQuery] = useState("");
+  const [showAllCerts, setShowAllCerts] = useState(false);
   const [selectedCert, setSelectedCert] = useState<CertificateItem | null>(
     null
   );
+
+  const featuredCerts = useMemo(() => {
+    const all = CERTIFICATE_CATEGORIES.flatMap((c) => c.items);
+    const preferred = [
+      /wharton/i,
+      /virginia|darden/i,
+      /google digital marketing/i,
+      /meta/i,
+      /google project/i,
+      /google seo/i,
+    ];
+    const picked: CertificateItem[] = [];
+    for (const pattern of preferred) {
+      const match = all.find(
+        (item) =>
+          (pattern.test(item.issuer) || pattern.test(item.title)) &&
+          !picked.some((p) => p.href === item.href)
+      );
+      if (match) picked.push(match);
+    }
+    for (const item of all) {
+      if (picked.length >= 6) break;
+      if (!picked.some((p) => p.href === item.href)) picked.push(item);
+    }
+    return picked;
+  }, []);
 
   useEffect(() => {
     if (!selectedCert) return;
@@ -612,6 +639,58 @@ export function EducationSection() {
           {filteredCategories.length === 0 ? (
             <div className="certs-empty">
               No certificates matched &ldquo;{query}&rdquo;.
+            </div>
+          ) : !showAllCerts && activeCategory === "all" && !query.trim() ? (
+            <div className="certs-groups">
+              <div className="certs-group">
+                <div className="certs-group-head">
+                  <h4>Featured Certifications</h4>
+                  <span className="certs-group-count">
+                    Showing {featuredCerts.length} of {TOTAL_CERTIFICATES}
+                  </span>
+                </div>
+
+                <div className="certs-grid">
+                  {featuredCerts.map((cert) => (
+                    <article key={cert.href} className="cert-card">
+                      <div>
+                        <span className="cert-card-issuer">{cert.issuer}</span>
+                        <h5 className="cert-card-title">{cert.title}</h5>
+                      </div>
+
+                      <div className="cert-card-actions">
+                        <button
+                          type="button"
+                          className="cert-view-btn"
+                          onClick={() => setSelectedCert(cert)}
+                        >
+                          <FileText size={14} aria-hidden="true" />
+                          View certificate
+                        </button>
+                        <a
+                          href={cert.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="cert-dl-btn"
+                          aria-label={`Download ${cert.title}`}
+                        >
+                          <Download size={14} aria-hidden="true" />
+                        </a>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+
+                <div style={{ marginTop: "24px" }}>
+                  <button
+                    type="button"
+                    className="education-cv-link"
+                    onClick={() => setShowAllCerts(true)}
+                  >
+                    View all {TOTAL_CERTIFICATES} certificates
+                  </button>
+                </div>
+              </div>
             </div>
           ) : (
             <div className="certs-groups">

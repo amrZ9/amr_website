@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   title: "About | Amr Ahmed",
   description:
     "About Amr Ahmed A.Aziz: founder and growth marketer in Egypt. Built BetyChef and Egy-V, now leading growth at DAZU.",
+  alternates: {
+    canonical: "/about",
+  },
 };
 
 export default function AboutPage() {

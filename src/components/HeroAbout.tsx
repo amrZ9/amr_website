@@ -13,15 +13,16 @@ function buildCodePreview() {
     name: profile.fullName,
     role: `${profile.rolePrimary} ${profile.roleSecondary}`.replace(/\.$/, ""),
     focus: profile.skills[0]?.items.slice(0, 3) ?? [],
-    experience: profile.experience.slice(0, 2).map((e) => ({
-      role: e.title,
-      company: e.place,
-      since: e.date || e.badge || "Ongoing",
-    })),
+    experience: profile.experience
+      .filter((e) => ["dazu-role", "betychef-role", "egyv-role"].includes(e.id))
+      .map((e) => ({
+        role: e.title,
+        company: e.place,
+        since: e.date || e.badge || "Ongoing",
+      })),
     projects: Object.fromEntries(
-      profile.projects.map((p) => [p.title, p.subtitle])
+      profile.projects.slice(0, 4).map((p) => [p.title, p.subtitle])
     ),
-    email: profile.email,
   };
   return `const ${varName} = ${JSON.stringify(obj, null, 2)};`;
 }
@@ -32,7 +33,7 @@ export function HeroAbout() {
 
   const sectionRef = useRef<HTMLElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
+  const titleRef = useRef<HTMLDivElement>(null);
   const journeyRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -329,8 +330,9 @@ export function HeroAbout() {
         </a>
 
         <div className="hero-heading-composition">
-          <h1
+          <div
             ref={titleRef}
+            role="presentation"
             className="hero-title hero-display-title"
             aria-label={`${line1} ${line2}`}
           >
@@ -391,7 +393,7 @@ export function HeroAbout() {
                 ))}
               </span>
             </span>
-          </h1>
+          </div>
         </div>
 
         <div className="hero-footer">
@@ -414,10 +416,10 @@ export function HeroAbout() {
         data-ac-reveal="out"
       >
         <div className="bio-introduction">
-          <h2>
+          <h1>
             Hi, I&apos;m
             <br /> {profile.shortName}.
-          </h2>
+          </h1>
           <p className="bio-role">
             {profile.rolePrimary} <span>{profile.roleSecondary}</span>
           </p>

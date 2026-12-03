@@ -6,8 +6,7 @@ const CHAPTERS = [
   { id: "biography", label: "01 BIOGRAPHY" },
   { id: "skills", label: "02 CAPABILITIES" },
   { id: "projects", label: "03 VENTURES" },
-  { id: "experience", label: "04 EXPERIENCE" },
-  { id: "contact", label: "05 CONTACT" },
+  { id: "contact", label: "04 CONTACT" },
 ];
 
 const TICKS = Array.from({ length: 21 }, (_, i) => i * 5);

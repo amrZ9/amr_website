@@ -151,8 +151,8 @@ export const profile: ProfileData = {
   },
   shortName: "Amr",
   fullName: "Amr Ahmed A.Aziz",
-  rolePrimary: "Growth & Marketing",
-  roleSecondary: "& Founder.",
+  rolePrimary: "Growth & Marketing Strategist",
+  roleSecondary: "· Founder.",
   heroTitleLines: ["GROWTH", "STRATEGIST"],
   heroYear: "©2026",
   heroFocusTag: "/GROWTH · PRODUCT · FOUNDER",
@@ -178,6 +178,10 @@ export const profile: ProfileData = {
     {
       name: "LinkedIn",
       href: "https://www.linkedin.com/in/amr-z9/",
+    },
+    {
+      name: "GitHub",
+      href: "https://github.com/Amrz9",
     },
   ],
   skillsHeading: "Capabilities",
@@ -213,8 +217,26 @@ export const profile: ProfileData = {
     },
   ],
   projectsIntro:
-    "Tools, bots, games, and personal builds I created with AI to solve real problems in my own life — proving I can build with AI, not just use it. Open a folder to explore.",
+    "Products, apps, and tools I built end-to-end with AI — from a two-sided food marketplace to native mobile and desktop apps. Open a folder to explore.",
   projects: [
+    {
+      id: "betychef-ai",
+      kind: "showcase",
+      title: "BetyChef",
+      subtitle: "Homemade food marketplace (iOS, Android & Chef Dashboard)",
+      folderLabel: "Marketplace app",
+      folderAction: "Open folder",
+      category: "Mobile & Web · Claude Code",
+      summary:
+        "A two-sided homemade food marketplace connecting home chefs with customers in Egypt. After the original build stalled, I took over with Claude Code and shipped both the customer app and the chef dashboard to the Apple App Store and Google Play.",
+      stack: ["Claude Code", "iOS & Android", "Chef Dashboard", "Paymob", "Runners Co. API"],
+      highlights: [
+        "Interviewed 180+ home chefs to validate demand and uncover delivery as the core bottleneck.",
+        "Shipped both the customer app and chef dashboard to the App Store and Google Play using Claude Code.",
+        "Proved the end-to-end order, fulfillment, and 10% commission loop with 10 active chefs before making the disciplined call to stop.",
+      ],
+      links: [{ label: "betychef.com", href: "https://betychef.com" }],
+    },
     {
       id: "ricochet",
       kind: "showcase",
@@ -381,7 +403,7 @@ export const profile: ProfileData = {
         "Acquired ~10 early customers post-launch and built the email campaign foundation for the next growth phase.",
       ],
       stats: [
-        { value: "~10", label: "Early customers" },
+        { value: "6 wks", label: "Strategy to live launch" },
         { value: "3", label: "Business lines" },
       ],
     },
@@ -429,11 +451,10 @@ export const profile: ProfileData = {
         "Signed Paymob for payments and built the Runners Co. delivery integration before making the call to shut down when delivery couldn't scale solo.",
       ],
       stats: [
-        { value: "~100", label: "App downloads" },
+        { value: "180+", label: "Chefs interviewed" },
+        { value: "2 apps", label: "Shipped (iOS & Android)" },
         { value: "10", label: "Active chefs" },
-        { value: "8", label: "Real orders" },
-        { value: "2,865", label: "EGP order value" },
-        { value: "287", label: "EGP commission earned" },
+        { value: "Full loop", label: "Order-to-commission proven" },
       ],
     },
     {
@@ -483,7 +504,7 @@ export const profile: ProfileData = {
           title: "HSBC",
           tag: "Banking · 3 Months of Training",
           paragraphs: [
-            "Completed three months of intensive banking and compliance training across strict verification workflows. Recognized early that the rigid, verification-heavy nature of the account wasn't the right fit for my strengths, and proactively requested a transfer to a more problem-solving-oriented account.",
+            "Completed three months of intensive banking, compliance, and verification training before proactively transferring to Expedia for a higher-velocity problem-solving environment.",
           ],
         },
         {
@@ -580,7 +601,7 @@ export const profile: ProfileData = {
   ],
   contactHeading: "Let's talk.",
   contactSubheading:
-    "Open to growth, product, and marketing leadership opportunities — based in Sheikh Zayed City, Giza, Egypt.",
+    "Open to conversations about growth, product, and marketing — based in Sheikh Zayed City, Giza, Egypt.",
   footer: {
     copyrightYear: "2026",
     finaleHeading: "See you around.",

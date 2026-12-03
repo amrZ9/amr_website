@@ -7,60 +7,54 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.amrz9.com";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const posts = getAllPosts();
-  const now = new Date();
+  const siteUpdated = new Date("2026-12-03T00:00:00Z");
 
   const staticRoutes: MetadataRoute.Sitemap = [
     {
       url: `${SITE_URL}/`,
-      lastModified: now,
+      lastModified: siteUpdated,
       changeFrequency: "weekly",
       priority: 1,
     },
     {
       url: `${SITE_URL}/about`,
-      lastModified: now,
+      lastModified: siteUpdated,
       changeFrequency: "monthly",
       priority: 0.9,
     },
     {
       url: `${SITE_URL}/education`,
-      lastModified: now,
+      lastModified: siteUpdated,
       changeFrequency: "monthly",
       priority: 0.8,
     },
     {
       url: `${SITE_URL}/projects`,
-      lastModified: now,
+      lastModified: siteUpdated,
       changeFrequency: "monthly",
       priority: 0.9,
     },
     {
       url: `${SITE_URL}/blog`,
-      lastModified: now,
+      lastModified: siteUpdated,
       changeFrequency: "weekly",
       priority: 0.9,
     },
     {
       url: `${SITE_URL}/experience`,
-      lastModified: now,
-      changeFrequency: "monthly",
-      priority: 0.8,
-    },
-    {
-      url: `${SITE_URL}/skills`,
-      lastModified: now,
+      lastModified: siteUpdated,
       changeFrequency: "monthly",
       priority: 0.8,
     },
     {
       url: `${SITE_URL}/cv`,
-      lastModified: now,
+      lastModified: siteUpdated,
       changeFrequency: "monthly",
       priority: 0.8,
     },
     {
       url: `${SITE_URL}/privacy`,
-      lastModified: now,
+      lastModified: siteUpdated,
       changeFrequency: "yearly",
       priority: 0.3,
     },

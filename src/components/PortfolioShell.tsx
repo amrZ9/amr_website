@@ -272,7 +272,7 @@ export function PortfolioShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const sectionIds = ["biography", "experience", "projects", "skills", "contact"];
+    const sectionIds = ["biography", "projects", "skills", "contact"];
     const sections = sectionIds
       .map((id) => root.querySelector<HTMLElement>(`#${id}`))
       .filter((el): el is HTMLElement => el !== null);

@@ -13,8 +13,15 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: profile.meta.title,
   description: profile.meta.description,
+  alternates: {
+    canonical: "/",
+  },
   icons: {
-    icon: "/icon.svg",
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    shortcut: "/icon.svg",
+    apple: "/amr-portrait.jpg",
   },
   openGraph: {
     title: profile.meta.title,
@@ -22,6 +29,21 @@ export const metadata: Metadata = {
     url: SITE_URL,
     siteName: profile.fullName,
     type: "website",
+    images: [
+      {
+        url: "/amr-portrait.jpg",
+        width: 1200,
+        height: 630,
+        alt: `${profile.fullName} — Growth & Marketing Strategist · Founder`,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: profile.meta.title,
+    description: profile.meta.description,
+    creator: "@Amr_z9",
+    images: ["/amr-portrait.jpg"],
   },
 };
 
@@ -34,8 +56,23 @@ const siteJsonLd = {
       name: profile.fullName,
       alternateName: ["Amr Ahmed", "AMRz9"],
       url: SITE_URL,
-      email: `mailto:${profile.email}`,
-      jobTitle: "Growth & Marketing Strategist & Founder",
+      image: `${SITE_URL}/amr-portrait.jpg`,
+      jobTitle: "Growth & Marketing Strategist · Founder",
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: "Giza",
+        addressCountry: "EG",
+      },
+      alumniOf: [
+        {
+          "@type": "CollegeOrUniversity",
+          name: "Arab Academy for Science, Technology & Maritime Transport (AASTMT)",
+        },
+        {
+          "@type": "CollegeOrUniversity",
+          name: "Helwan University",
+        },
+      ],
       worksFor: {
         "@type": "Organization",
         name: "DAZU (Bright Creations)",
@@ -50,6 +87,7 @@ const siteJsonLd = {
       ],
       sameAs: [
         "https://www.linkedin.com/in/amr-z9/",
+        "https://github.com/Amrz9",
         "https://x.com/Amr_z9",
         "https://www.instagram.com/amr_z9/",
         "https://t.me/amr_be9",

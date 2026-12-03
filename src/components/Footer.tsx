@@ -91,7 +91,7 @@ export function Footer({ compact = false }: { compact?: boolean }) {
           <h2>{profile.shortName}.</h2>
           <div className="footer-direct-contact">
             {profile.phone && (
-              <a href={`tel:${profile.phone.replace(/[^+\d]/g, "")}`}>
+              <a href={`tel:${profile.phone.replace(/[^+\d]/g, "").replace(/^\+200/, "+20")}`}>
                 <span aria-hidden="true">📞</span>
                 <span>{profile.phone}</span>
               </a>
