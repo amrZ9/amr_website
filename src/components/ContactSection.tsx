@@ -6,11 +6,14 @@ import { profile } from "@/data/profile";
 import { WaveText } from "./WaveText";
 import { trackEvent } from "@/lib/analytics";
 
+const FORMSPREE_ENDPOINT = process.env.NEXT_PUBLIC_FORMSPREE_ENDPOINT;
+
 export function ContactSection() {
   const [copied, setCopied] = useState(false);
   const [name, setName] = useState("");
   const [senderEmail, setSenderEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
 
   const handleCopy = async () => {
     try {
@@ -23,9 +26,36 @@ export function ContactSection() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     trackEvent("contact_form_submit", { form_location: "contact_section" });
+
+    if (FORMSPREE_ENDPOINT) {
+      setStatus("sending");
+      try {
+        const res = await fetch(FORMSPREE_ENDPOINT, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            name,
+            email: senderEmail,
+            message,
+          }),
+        });
+        if (!res.ok) throw new Error("Submission failed");
+        setStatus("sent");
+        setName("");
+        setSenderEmail("");
+        setMessage("");
+      } catch {
+        setStatus("error");
+      }
+      return;
+    }
+
     const subject = encodeURIComponent(
       `Portfolio Inquiry from ${name || "Visitor"}`
     );
@@ -155,10 +185,42 @@ export function ContactSection() {
               />
             </div>
             <div className="contact-submit">
-              <button className="button draft-button wave-target" type="submit">
-                <WaveText text="Create email draft" />
-                <ArrowUpRight size={22} aria-hidden="true" />
+              <button
+                className="button draft-button wave-target"
+                type="submit"
+                disabled={status === "sending"}
+              >
+                <WaveText
+                  text={
+                    status === "sending"
+                      ? "Sending..."
+                      : status === "sent"
+                      ? "Message sent ✓"
+                      : "Send message"
+                  }
+                />
+                {status === "sent" ? (
+                  <Check size={20} aria-hidden="true" />
+                ) : (
+                  <ArrowUpRight size={22} aria-hidden="true" />
+                )}
               </button>
+              {status === "sent" && (
+                <p
+                  role="status"
+                  style={{ marginTop: "10px", fontSize: "14px", color: "var(--sc-ink-soft)" }}
+                >
+                  Thanks for reaching out — I&apos;ll get back to you soon.
+                </p>
+              )}
+              {status === "error" && (
+                <p
+                  role="alert"
+                  style={{ marginTop: "10px", fontSize: "14px", color: "#ef4444" }}
+                >
+                  Something went wrong. Please email me directly at {profile.email}.
+                </p>
+              )}
             </div>
           </form>
         </div>
