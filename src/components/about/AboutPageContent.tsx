@@ -15,21 +15,29 @@ const TOOLS_ROW_1: ToolItem[] = [
   { key: "chatgpt", name: "ChatGPT", note: "AI & Development" },
   { key: "claude", name: "Claude", note: "AI & Development" },
   { key: "claude-code", name: "Claude Code", note: "AI & Development" },
+  { key: "antigravity", name: "Antigravity", note: "AI & Development" },
   { key: "gemini", name: "Google Gemini", note: "AI & Development" },
   { key: "ga4", name: "Google Analytics 4", note: "Marketing & Analytics" },
   { key: "meta-ads", name: "Meta Ads Manager", note: "Marketing & Analytics" },
+  { key: "google-ads", name: "Google Ads", note: "Marketing & Analytics" },
 ];
 
 const TOOLS_ROW_2: ToolItem[] = [
-  { key: "google-ads", name: "Google Ads", note: "Marketing & Analytics" },
   { key: "notion", name: "Notion", note: "Productivity & Building" },
-  { key: "miro", name: "Miro", note: "Productivity & Building" },
+  { key: "canva", name: "Canva", note: "Design & Content" },
+  { key: "ms-office", name: "MS Office", note: "Productivity & Building" },
+  {
+    key: "app-store-connect",
+    name: "App Store Connect",
+    note: "iOS App Publishing",
+  },
   {
     key: "play-console",
     name: "Google Play Console",
-    note: "Productivity & Building",
+    note: "Android App Publishing",
   },
-  { key: "vercel", name: "Vercel", note: "Productivity & Building" },
+  { key: "vercel", name: "Vercel", note: "Web Deployment" },
+  { key: "netlify", name: "Netlify", note: "Web Deployment" },
 ];
 
 export function AboutPageContent() {
@@ -616,12 +624,7 @@ export function AboutPageContent() {
               <h2>Still building.</h2>
               <p>
                 I keep my work here in one place: what I&apos;ve built, what
-                I&apos;m building now, and what I&apos;m learning from both. I
-                also write about it on the{" "}
-                <Link href="/blog" className="about-story-link">
-                  blog<span>↗</span>
-                </Link>
-                .
+                I&apos;m building now, and what I&apos;m learning from both.
               </p>
             </div>
             <div className="about-closing-links">

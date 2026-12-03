@@ -4,14 +4,18 @@ export type ToolKey =
   | "chatgpt"
   | "claude"
   | "claude-code"
+  | "antigravity"
   | "gemini"
   | "ga4"
   | "meta-ads"
   | "google-ads"
   | "notion"
-  | "miro"
+  | "canva"
+  | "ms-office"
+  | "app-store-connect"
   | "play-console"
-  | "vercel";
+  | "vercel"
+  | "netlify";
 
 export function ToolLogo({
   tool,
@@ -206,8 +210,8 @@ export function ToolLogo({
         </svg>
       );
 
-    case "miro":
-      // Miro M mark on yellow badge
+    case "antigravity":
+      // Antigravity sleek orbital delta mark
       return (
         <svg
           className={className}
@@ -215,10 +219,96 @@ export function ToolLogo({
           fill="none"
           aria-hidden="true"
         >
-          <rect x="2" y="2" width="20" height="20" rx="4.5" fill="#FFD02F" />
           <path
-            d="M16.8 6.5h-2.1l1.8 3.2-3.5-3.2h-2.1l1.8 3.8-3.5-3.8H7.1l1.8 4.4-1.8 6.6h2.1l1.8-6.6 1.7 6.6h2.1l1.8-7.4 1.5 7.4h2.1l-1.4-11Z"
-            fill="#050038"
+            d="M12 3.2 4.5 19.5c1.8-1.4 4.2-2.2 7.5-2.2s5.7.8 7.5 2.2L12 3.2Z"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <circle cx="12" cy="11.5" r="2" fill="currentColor" />
+        </svg>
+      );
+
+    case "canva":
+      // Canva gradient circle with C mark
+      return (
+        <svg
+          className={className}
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="canva-grad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#00C4CC" />
+              <stop offset="100%" stopColor="#7D2AE8" />
+            </linearGradient>
+          </defs>
+          <circle cx="12" cy="12" r="10" fill="url(#canva-grad)" />
+          <path
+            d="M15.4 9.2a4.2 4.2 0 1 0 0 5.6"
+            stroke="#FFFFFF"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+
+    case "ms-office":
+      // Microsoft / MS Office 4-pane mark
+      return (
+        <svg
+          className={className}
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <rect x="3" y="3" width="8.2" height="8.2" rx="1" fill="#F25022" />
+          <rect x="12.8" y="3" width="8.2" height="8.2" rx="1" fill="#7FBA00" />
+          <rect x="3" y="12.8" width="8.2" height="8.2" rx="1" fill="#00A4EF" />
+          <rect x="12.8" y="12.8" width="8.2" height="8.2" rx="1" fill="#FFB900" />
+        </svg>
+      );
+
+    case "app-store-connect":
+      // App Store Connect blue A mark
+      return (
+        <svg
+          className={className}
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <rect x="2" y="2" width="20" height="20" rx="5" fill="#0D96F6" />
+          <path
+            d="M12 6.2 7.2 14.5M12 6.2l4.8 8.3M6.2 14.5h11.6M8.2 17.3l-1 1.7M15.8 17.3l1 1.7"
+            stroke="#FFFFFF"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    case "netlify":
+      // Netlify teal diamond network mark
+      return (
+        <svg
+          className={className}
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M12 2.4 21.6 12 12 21.6 2.4 12 12 2.4Z"
+            fill="#00C7B7"
+          />
+          <path
+            d="M8.5 14.8V9.2l7 5.6V9.2"
+            stroke="#0E1E25"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
         </svg>
       );

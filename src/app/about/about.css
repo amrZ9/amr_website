@@ -754,7 +754,7 @@
 /* ─── CLOSING ─── */
 
 .about-closing {
-  padding: clamp(64px, 8vw, 112px) 0 clamp(80px, 10vw, 132px);
+  padding: clamp(36px, 4.5vw, 56px) 0 clamp(44px, 5.5vw, 68px);
   border-top: 1px solid var(--line);
 }
 
@@ -763,8 +763,8 @@
   margin: 0 auto;
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  gap: 40px;
+  align-items: center;
+  gap: 32px;
 }
 
 .about-closing h2 {
