@@ -6,7 +6,9 @@ import { profile } from "@/data/profile";
 import { WaveText } from "./WaveText";
 import { trackEvent } from "@/lib/analytics";
 
-const FORMSPREE_ENDPOINT = process.env.NEXT_PUBLIC_FORMSPREE_ENDPOINT;
+const FORMSPREE_ENDPOINT =
+  process.env.NEXT_PUBLIC_FORMSPREE_ENDPOINT ||
+  "https://formspree.io/f/xwlbepok";
 
 export function ContactSection() {
   const [copied, setCopied] = useState(false);
