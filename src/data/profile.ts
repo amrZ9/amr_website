@@ -23,6 +23,7 @@ export interface ExperienceItem {
   sections?: ExperienceSubSection[];
   highlights?: string[];
   stats?: ExperienceStat[];
+  links?: { label: string; href: string }[];
 }
 
 export interface SkillGroup {
@@ -344,20 +345,39 @@ export const profile: ProfileData = {
       place: "DAZU (Bright Creations)",
       location: "Smart Village, Giza",
       description:
-        "Building the marketing function from scratch: audiences first, channels second, then a live launch.",
+        "Building the marketing function from zero — audiences, channels, and a live launch.",
       story: [
-        "I joined DAZU to build marketing from the ground up. Before touching acquisition, I documented our target audiences, defined user segments, and mapped the channels worth showing up on.",
-        "With our agency, Media Republic, we went from plan to a live Facebook and Instagram launch in six weeks. I also reviewed the website and app the way a new user would, so what people saw matched what we promised.",
-        "Since launch we've converted around 10 early customers, and I'm now building the email flows to carry that momentum forward.",
+        "I joined DAZU to build marketing from the ground up. Before touching acquisition, I identified our target audiences, defined user segments, mapped the channels worth showing up on, and helped sharpen the user experience across our website and app.",
+        "Working alongside our agency, Media Republic, we took the brand from plan to a live Facebook and Instagram launch in six weeks.",
+        "Since launch, we've already acquired ~10 early customers, and I'm now building out the email flows and next wave of growth campaigns.",
       ],
       highlights: [
-        "Audience documentation, user segments, and a channel roadmap, built from zero.",
-        "Plan to live Facebook and Instagram launch in 6 weeks, working with Media Republic.",
-        "~10 early customers converted since launch, with email flows in progress.",
+        "Defined target audiences, user segments, and channel strategy from scratch — alongside UX improvements on the website and app.",
+        "Coordinated with Media Republic to go from strategy to a live Facebook and Instagram launch in 6 weeks.",
+        "Acquired ~10 early customers post-launch and built the email campaign foundation for the next growth phase.",
       ],
       stats: [
         { value: "~10", label: "Early customers" },
         { value: "3", label: "Business lines" },
+      ],
+    },
+    {
+      id: "alorica-role",
+      variant: "journey-masters",
+      badge: "Part-Time",
+      badgeVariant: "work",
+      date: "May 2026 – Sep 2026",
+      title: "Customer Service Agent",
+      place: "Alorica",
+      location: "QVC Account",
+      description:
+        "Balanced a part-time role on the QVC account alongside building BetyChef — delivering fast, accurate order support during live broadcasts.",
+      story: [
+        "On the QVC account, I handled inbound customer orders in real time while viewers watched live TV shows. It demanded speed, accuracy, and a calm, reassuring voice on every call so customers checked out smoothly.",
+      ],
+      highlights: [
+        "Processed real-time customer orders under live-broadcast pace with high accuracy.",
+        "Delivered clear, patient phone support while consistently meeting quality metrics.",
       ],
     },
     {
@@ -375,15 +395,14 @@ export const profile: ProfileData = {
         "Home chefs in Egypt run real businesses through WhatsApp messages and blurry photos, with no delivery, no order system and no trusted place for customers to find them. I saw it first-hand when my mom struggled to find the right cook for my sister's wedding. I researched the market and found a few players. One had already closed over operational problems, so I chased down why. I approached the active ones about a partnership and got silence or a no, so I decided to build.",
         "While a freelance developer built the app, I built the demand side. I spoke to 180+ chefs, and the answer was clear: delivery mattered most, and everything else was a bonus. I wrote the marketing foundation and an operations guide, planned the chef-handler and chef-support roles, and put together a small team: a freelance designer and an onboarding specialist.",
         "The build slipped from one month to six. Meanwhile I explored a merger with Akla, a fast-growing competitor, bringing my execution plan and the operations I'd already built. It looked promising until we found we weren't the right match. Then my developer relationship broke down and I was left with no finished product. I picked up Claude Code, built the rest myself, and shipped to the App Store and Google Play: a customer app, and a chef dashboard for menus, dishes and orders.",
-        "In the 2 to 3 months after soft launch, with chefs handling their own delivery, the app drew ~100 downloads, 10 active chefs and 8 real orders worth 2,865 EGP, a 358 EGP average. The commission model worked in practice: 10% on those orders earned 287 EGP (the tier is 15% above 1,000 EGP). Small numbers, but the full loop worked: customers ordered, chefs accepted and cooked, orders were delivered, and the platform earned its cut.",
+        "In the 2 to 3 months after soft launch, with chefs handling their own delivery, the app drew ~100 downloads, 10 active chefs and 8 real orders worth 2,865 EGP, a 358 EGP average. The 10% commission model worked in practice, earning 287 EGP. Small numbers, but the full loop worked: customers ordered, chefs accepted and cooked, orders were delivered, and the platform earned its cut.",
         "Delivery was still the bottleneck. I signed a contract with Paymob for online payments and agreed a partnership with Runners Co. for delivery. I built the Runners integration from my side and had it ready for their review and testing, but their team was mid-update on their own app and we never got to it. Neither integration went live. Building alone, I couldn't solve delivery at that scale, so I made the call to stop.",
       ],
       highlights: [
-        "180+ chef conversations. Delivery, not features, was the real need.",
-        "Shipped a customer app and chef dashboard to iOS and Android, built myself with Claude Code.",
-        "Designed the revenue model (10% commission, 15% above 1,000 EGP) and validated it: 287 EGP earned on 2,865 EGP of real orders.",
-        "Signed Paymob for payments and built the Runners Co. delivery integration on my side. Neither reached go-live.",
-        "Negotiated a merger with a competitor. It didn't close.",
+        "Interviewed 180+ home chefs to validate demand and uncovered delivery as the core bottleneck.",
+        "Took over the stalled build using Claude Code and shipped both the customer app and chef dashboard to iOS and Android.",
+        "Proved the end-to-end marketplace loop with 10 active chefs, 8 real orders (2,865 EGP GMV), and 287 EGP in commissions.",
+        "Signed Paymob for payments and built the Runners Co. delivery integration before making the call to shut down when delivery couldn't scale solo.",
       ],
       stats: [
         { value: "~100", label: "App downloads" },
@@ -391,26 +410,6 @@ export const profile: ProfileData = {
         { value: "8", label: "Real orders" },
         { value: "2,865", label: "EGP order value" },
         { value: "287", label: "EGP commission earned" },
-      ],
-    },
-    {
-      id: "alorica-role",
-      variant: "journey-masters",
-      badge: "Part-Time",
-      badgeVariant: "work",
-      date: "May 2026 – Sep 2026",
-      title: "Customer Service Agent",
-      place: "Alorica",
-      location: "QVC Account",
-      description:
-        "I took this job for steady income and flexible hours, to fund a laptop upgrade so I could keep building BetyChef.",
-      story: [
-        "On the QVC account I placed customer orders in real time while viewers watched the live shows. It's fast, accurate work, with a calm voice and a clean order every time.",
-      ],
-      highlights: [
-        "Real-time order taking under live-show pace.",
-        "Clear, patient phone communication with customers.",
-        "Chose a role that protected my time for BetyChef.",
       ],
     },
     {
@@ -423,19 +422,18 @@ export const profile: ProfileData = {
       place: "Egy-V (Anovera)",
       location: "Heritage Ticketing",
       description:
-        "It started with a museum I couldn't find online. I turned it into a full venture plan, built the platform, and stopped when the one risk I'd ranked critical turned out to be real.",
+        "It started with a museum I couldn't find online. I turned it into a full business plan, built the platform, and stopped when I couldn't mitigate the critical risk I'd anticipated.",
       story: [
-        "Egy-V started at the Gayer-Anderson Museum. I'd searched online beforehand and found almost nothing, then walked into a hidden gem. If an Egyptian struggles to find places like this, a tourist has no chance. As a college project I began with a catalog of Egypt's heritage sites, but it had nothing to charge for, so I shelved it.",
-        "Months later, on a day off, it clicked: sell the tickets. The model was official ticket prices plus a 5–10% service fee, with personalised itineraries, verified stories in several languages, and a B2B side for travel agencies, hotels and schools (bulk tickets, group booking, subscriptions). I positioned it between Experience Egypt, which inspires but can't book, and Egypt Monuments, which sells tickets but doesn't guide the visit. I wrote a full business plan: market analysis, five traveller personas and five institutional segments, branding, a six-phase roadmap, and a risk register.",
-        "Then I left Concentrix and hired a developer team. Within a month I had a working website and dashboard, with 30+ heritage sites built out. Selling tickets needs a licence, so I registered my own company, Anovera, and got my tax ID.",
-        "My own plan had ranked access to government ticketing as the critical risk, so I tested it first. I called e-Finance for API access, and learned the state was already digitising ticket sales. I could keep fighting something far bigger than my scale and resources, or stop. I stopped, and took everything I'd learned into BetyChef.",
+        "Egy-V started at the Gayer-Anderson Museum — a place I searched online beforehand and found almost nothing about, only to walk into one of Egypt's hidden gems. One question kept bugging me: if I, as an Egyptian, struggle to find places like this, a tourist has no chance. I started it as a college project cataloging Egypt's heritage sites, but the business model was incomplete and had flaws, so I shelved it.",
+        "Years later, on a day off, it clicked: what if I sell the entry tickets? The model came together around official ticket prices, personalized itineraries, verified multilingual stories, and a B2B layer for travel agencies, hotels, and schools (bulk tickets, group bookings, subscriptions). Positioned between Experience Egypt (which inspires but can't book) and Egypt Monuments (which sells tickets but doesn't guide the visit), I developed a full business plan covering market analysis, five traveler personas, five institutional segments, branding, a six-phase roadmap, and a risk register.",
+        "Then I left Concentrix and hired a developer team. Within a month I had a working website and dashboard with 30+ heritage sites built out. Since selling tickets required a license, I registered my own company, Anovera, and got my tax ID.",
+        "In my own risk register, I had ranked government ticketing access as the #1 critical risk — so I tested it early. When I reached out to e-Finance for API access and learned the state was already digitizing ticket sales directly, it became clear I couldn't mitigate that risk at my scale. I made the disciplined call to stop and carried everything I learned straight into BetyChef.",
       ],
       highlights: [
-        "Wrote a full business plan: market, 16 audience segments, brand, roadmap and risks.",
-        "Designed a B2C and B2B model: ticket commission, agency subscriptions, and advertising.",
-        "Built a working platform with 30+ heritage sites in a month.",
-        "Registered Anovera and built the legal and tax foundations.",
-        "Tested the critical risk first, found the state was moving first, and chose to stop.",
+        "Authored a full investor-grade business plan covering market sizing, 16 audience segments, B2C/B2B revenue streams, a 6-phase roadmap, and risk mitigation.",
+        "Took the idea from concept to a working website and dashboard with 30+ heritage sites in one month.",
+        "Registered Anovera and established the legal and tax foundation required to operate.",
+        "Validated the #1 critical risk directly with e-Finance and shut down early when it proved unmitigable.",
       ],
     },
     {
@@ -448,27 +446,27 @@ export const profile: ProfileData = {
       place: "Concentrix",
       location: "Booking.com · HSBC · Expedia",
       description:
-        "I joined after military service, when project roles were hard to land and I wanted to be working. Three accounts, three different environments, and a lot learned about customers and systems.",
+        "Joined straight after military service. Delivered high-empathy customer experience across three international accounts and CRM environments — de-escalating frustrated customers and solving complex travel and banking issues.",
       sections: [
         {
           title: "Booking.com",
-          tag: "Phone · Hotel bookings, worldwide",
+          tag: "Phone · Global Hotel Reservations",
           paragraphs: [
-            "My first time in a headset. I helped travellers around the world with their hotel bookings, and speaking to someone new from a different country on every call was the best part. I hit my targets consistently, until my team lost its leader and I moved to another account.",
+            "My first time in a headset, supporting travelers worldwide with urgent hotel booking issues, cancellations, and property disputes. I focused on calming frustrated guests, taking ownership of their problems, and hitting my quality and CSAT targets consistently.",
           ],
         },
         {
           title: "HSBC",
-          tag: "Banking · 3 months of training",
+          tag: "Banking · 3 Months of Training",
           paragraphs: [
-            "I completed three months of training on a banking account. The verification-heavy nature of the work wasn't the right fit for me, so I asked to move rather than stay and coast.",
+            "Completed three months of intensive banking and compliance training across strict verification workflows. Recognized early that the rigid, verification-heavy nature of the account wasn't the right fit for my strengths, and proactively requested a transfer to a more problem-solving-oriented account.",
           ],
         },
         {
           title: "Expedia",
-          tag: "Travel · 6 months",
+          tag: "Travel & Flights · 6 Months",
           paragraphs: [
-            "The steepest learning curve. I learned GDS platforms (Amadeus, Farelogix), fare logic and flight scheduling from scratch, and pushed through six months of it. Then I left to build Egy-V.",
+            "The steepest learning curve — handling high-stress flight disruptions, rebookings, and angry travelers in real time. Mastered GDS platforms (Amadeus, Farelogix), fare rules, and multi-CRM workflows from scratch to resolve complex itineraries cleanly before leaving to build Egy-V.",
           ],
         },
       ],
@@ -491,24 +489,23 @@ export const profile: ProfileData = {
       badge: "Extracurricular",
       badgeVariant: "extracurricular",
       date: "Apr 2021 – Sep 2022",
-      title: "Project Member · Fundraiser",
-      place: "Enactus Helwan University",
-      location: "Sustainability Ventures",
+      title: "Enactus Helwan University",
+      place: "Sustainability Ventures",
       description:
-        "Two projects, two very different jobs: first raising money for a bamboo product, then helping build a seaweed-based plastic alternative from the ground up.",
+        "Two roles across two student sustainability ventures — raising sponsorships and retail partners for Bamboo, then building the MVP supply chain for PLASEA.",
       sections: [
         {
-          title: "PLASEA",
-          tag: "Project Member · Seaweed-based biodegradable bags",
+          title: "Project Member",
+          tag: "PLASEA · Seaweed-based biodegradable bags",
           paragraphs: [
-            "PLASEA turns seaweed waste into environmentally friendly plastic bags. I joined as a project member while the venture was brand new. My main job was sourcing the initial supplies to build the MVP, and I researched how the bags are produced, so we understood the process before we scaled anything.",
+            "As a Project Member on PLASEA, I helped build a venture turning seaweed waste into biodegradable plastic bags from the ground up — sourcing the initial supplies for the MVP and researching the production process before scaling.",
           ],
         },
         {
-          title: "The bamboo project",
-          tag: "Fundraiser · Reducing plastic waste",
+          title: "Fundraiser",
+          tag: "Bamboo · Reducing plastic waste",
           paragraphs: [
-            "My first role. The project used bamboo to replace plastic products. I found sponsors and looked for cafés that would actually use the product. Not glamorous work, but it was real selling for a real customer.",
+            "As a Fundraiser on Bamboo, I pitched sponsors and approached local cafés to adopt bamboo alternatives to single-use plastics — real-world outreach and selling for a real customer.",
           ],
         },
       ],
@@ -524,7 +521,6 @@ export const profile: ProfileData = {
       location: "Mal3ab · Team of 15",
       description:
         "I led a team of 15 to take Mal3ab, a football-field booking marketplace, from idea to a full business plan.",
-      stats: [{ value: "15", label: "People led" }],
       story: [
         "Mal3ab connects football fields with the players who want them: book a pitch whenever you want, and find places near you.",
         "As project manager I led a group of 15 through sessions on entrepreneurship, MVP definition, STP (segmentation, targeting, positioning) and business planning, and turned them into a complete business plan.",
@@ -539,17 +535,22 @@ export const profile: ProfileData = {
       date: "May 2018 – Oct 2020",
       title: "Sales Assistant",
       place: "Egypt Laptop",
-      location: "Retail Hardware Sales",
+      location: "Al Bostan Mall · Genena Mall",
       description:
-        "My first job, selling computers at Al Bostan Mall. I spent three weeks just watching, then became a top performer, with a nickname to show for it.",
+        "Retail hardware sales at Al Bostan Mall — ramped up fast to become a top branch performer specializing in high-ticket gaming laptops.",
       stats: [
         { value: "~800K", label: "EGP monthly target (branch ~5M)" },
         { value: "Q3 2018", label: "Employee of the Month" },
       ],
       story: [
-        "For my first three weeks I came in every day and watched, without selling anything. Then, one customer at a time, I got the hang of it, and within my first three months I was named Employee of the Month for Q3 2018. I carried a monthly target of around 800K EGP in a branch targeting about 5M.",
-        "I sold mostly gaming laptops, and as they started trending, my colleagues began calling me \"Amr Gaming\".",
-        "When the company opened a new branch at Genena Mall in Nasr City, I was picked to be one of the first people there. With no traction at the new branch, my sales dropped, and I eventually left to focus on my studies.",
+        "Built deep product knowledge and consultative selling skills on the floor at Al Bostan Mall, matching customers with the right hardware and closing high-ticket gaming laptop sales as the category surged — earning the nickname \"Amr Gaming\" from my team.",
+        "Named Employee of the Month within my first three months (Q3 2018), consistently carrying an ~800K EGP monthly individual target inside a ~5M EGP branch.",
+        "Handpicked for the founding sales team launching the new Genena Mall branch in Nasr City before stepping away to focus on my university studies.",
+      ],
+      highlights: [
+        "Earned Employee of the Month (Q3 2018) within the first 3 months on the sales floor.",
+        "Carried an ~800K EGP monthly sales target (~15–20% of the ~5M EGP branch target), specializing in high-ticket gaming laptops.",
+        "Selected for the founding sales team launching the new Genena Mall branch in Nasr City.",
       ],
     },
   ],

@@ -225,20 +225,31 @@ export function ExperienceSection() {
         .experience-section .journey-collapsible.is-collapsed {
           max-height: 112px;
           overflow: hidden;
+          -webkit-mask-image: linear-gradient(to bottom, #000 52%, transparent 100%);
+          mask-image: linear-gradient(to bottom, #000 52%, transparent 100%);
         }
-        .experience-section .journey-collapsible.is-collapsed::after {
-          content: "";
-          position: absolute;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          height: 54px;
-          background: linear-gradient(
-            to bottom,
-            transparent 0%,
-            var(--sc-canvas) 92%
-          );
-          pointer-events: none;
+        .experience-section .journey-links {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+          margin-top: 12px;
+        }
+        .experience-section .journey-link-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 5px 12px;
+          border-radius: 999px;
+          font-size: 12px;
+          font-weight: 600;
+          text-decoration: none;
+          color: var(--sc-ink);
+          border: 1px solid var(--sc-hairline, rgba(128, 128, 128, 0.3));
+          transition: background 0.2s ease, border-color 0.2s ease;
+        }
+        .experience-section .journey-link-pill:hover {
+          background: rgba(128, 128, 128, 0.1);
+          border-color: var(--sc-ink);
         }
         .experience-section .journey-story-paragraphs {
           display: flex;
@@ -428,6 +439,23 @@ export function ExperienceSection() {
                           {isOpen ? "Show less" : "Read more"}
                           <ChevronDown size={14} aria-hidden="true" />
                         </button>
+                      )}
+
+                      {item.links && item.links.length > 0 && (
+                        <div className="journey-links">
+                          {item.links.map((link) => (
+                            <a
+                              key={link.href}
+                              href={link.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="journey-link-pill"
+                            >
+                              {link.label}
+                              <ArrowUpRight size={13} aria-hidden="true" />
+                            </a>
+                          ))}
+                        </div>
                       )}
                     </>
                   );
