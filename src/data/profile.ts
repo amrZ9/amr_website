@@ -75,6 +75,17 @@ export interface ProjectItem {
   };
 }
 
+export interface EducationItem {
+  id: string;
+  badge?: string;
+  date: string;
+  degree: string;
+  institution: string;
+  location?: string;
+  description: string;
+  highlights?: string[];
+}
+
 export interface ProfileData {
   meta: {
     title: string;
@@ -115,6 +126,9 @@ export interface ProfileData {
   skills: SkillGroup[];
   projectsIntro: string;
   projects: ProjectItem[];
+  educationHeading: string;
+  educationSubheading: string;
+  education: EducationItem[];
   experienceHeading: string;
   experienceSubheading: string;
   experience: ExperienceItem[];
@@ -314,6 +328,32 @@ export const profile: ProfileData = {
         "Zero-dependency standalone dashboard that opens instantly in any browser.",
         "Built in one session to solve a real day-to-day Mac storage annoyance.",
       ],
+    },
+  ],
+  educationHeading: "Education.",
+  educationSubheading:
+    "Academic foundations in business and marketing.\nWhere the frameworks behind the work started.",
+  education: [
+    {
+      id: "aast-mba",
+      badge: "Master's",
+      date: "MBA",
+      degree: "Master of Business Administration (MBA) — Marketing",
+      institution:
+        "Arab Academy for Science, Technology & Maritime Transport (AASTMT)",
+      location: "Egypt",
+      description:
+        "Graduate focus on marketing strategy, consumer behavior, brand positioning, and commercial planning.",
+    },
+    {
+      id: "helwan-bba",
+      badge: "Bachelor's",
+      date: "B.Sc.",
+      degree: "Bachelor of Business Administration",
+      institution: "Helwan University",
+      location: "Cairo, Egypt",
+      description:
+        "Core grounding in business administration, management, and economics — alongside hands-on student ventures in Enactus and X-Project.",
     },
   ],
   experienceHeading: "Experience.",
