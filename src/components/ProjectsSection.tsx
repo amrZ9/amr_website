@@ -1,17 +1,32 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowUpRight, FolderOpen, X } from "lucide-react";
 import { profile, ProjectItem } from "@/data/profile";
 import { WaveText } from "./WaveText";
 import { trackEvent } from "@/lib/analytics";
 
 export function ProjectsSection() {
-  const [activeId, setActiveId] = useState<string | null>(
-    profile.projects[0]?.id ?? null
-  );
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const activeProject = profile.projects.find((p) => p.id === activeId) ?? null;
+
+  useEffect(() => {
+    if (!activeProject) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActiveId(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [activeProject]);
 
   return (
     <section
@@ -19,12 +34,106 @@ export function ProjectsSection() {
       className="projects-section wrap section-pad measure-content"
       data-sc-act="flow"
     >
+      <style>{`
+        /* Clean neutral folders — even hover light-up on all sides, no clipped edges */
+        .projects-section .project-folder {
+          overflow: visible !important;
+        }
+        .projects-section .project-folder.ac-loupe::after {
+          display: none !important;
+        }
+        .projects-section .project-folder .folder-back {
+          border: 1px solid var(--sc-hairline, rgba(128, 128, 128, 0.24)) !important;
+          transition: border-color 0.22s ease, box-shadow 0.22s ease !important;
+        }
+        .projects-section .project-folder:hover .folder-back,
+        .projects-section .project-folder[aria-expanded="true"] .folder-back {
+          border-color: color-mix(in oklab, var(--sc-ink) 75%, transparent) !important;
+          box-shadow: 0 0 22px color-mix(in oklab, var(--sc-ink) 14%, transparent) !important;
+        }
+        .projects-section .project-folder .folder-front,
+        .projects-section .project-folder:nth-child(n) .folder-front {
+          border: 1px solid var(--sc-hairline, rgba(128, 128, 128, 0.24)) !important;
+          box-shadow: 0 10px 26px rgba(0, 0, 0, 0.08) !important;
+          transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease !important;
+        }
+        .projects-section .project-folder:hover .folder-front,
+        .projects-section .project-folder[aria-expanded="true"] .folder-front {
+          border-color: var(--sc-ink) !important;
+          box-shadow: 0 0 0 1px color-mix(in oklab, var(--sc-ink) 30%, transparent), 0 0 28px color-mix(in oklab, var(--sc-ink) 16%, transparent) !important;
+        }
+        .projects-section .project-folder .folder-open-icon,
+        .projects-section .project-folder:hover .folder-open-icon,
+        .projects-section .project-folder[aria-expanded="true"] .folder-open-icon {
+          color: var(--sc-ink) !important;
+          border-color: var(--sc-hairline, rgba(128, 128, 128, 0.25)) !important;
+          background: transparent !important;
+        }
+
+        /* Modal overlay so opening a folder pops right in front of you — no scrolling down */
+        .project-modal-backdrop {
+          position: fixed;
+          inset: 0;
+          z-index: 9999;
+          background: rgba(8, 10, 14, 0.62);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 24px 16px;
+          animation: projectModalFade 0.2s ease both;
+        }
+        @keyframes projectModalFade {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        .project-modal-dialog {
+          position: relative;
+          width: 100%;
+          max-width: 780px;
+          max-height: min(86vh, 820px);
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          -webkit-overflow-scrolling: touch;
+          touch-action: pan-y;
+          background: var(--sc-canvas);
+          color: var(--sc-ink);
+          border: 1px solid var(--sc-hairline, rgba(128, 128, 128, 0.24));
+          border-radius: 16px;
+          padding: 28px 30px 34px;
+          box-shadow: 0 28px 80px rgba(0, 0, 0, 0.35);
+          animation: projectModalPop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        @keyframes projectModalPop {
+          from { opacity: 0; transform: translateY(14px) scale(0.98); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .project-modal-dialog .project-details-panel {
+          margin-top: 0;
+          padding: 0;
+          border: none;
+          background: transparent;
+          box-shadow: none;
+        }
+        @media (max-width: 640px) {
+          .project-modal-backdrop {
+            align-items: center;
+            padding: 16px 12px;
+          }
+          .project-modal-dialog {
+            max-height: 82vh;
+            border-radius: 16px;
+            padding: 20px 18px 26px;
+          }
+        }
+      `}</style>
       <div data-ac-reveal="out">
       <div className="projects-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "16px", flexWrap: "wrap" }}>
         <h2>
-          Featured
+          Built
           <br />
-          Ventures &amp; Projects
+          with AI
         </h2>
         {profile.githubUrl ? (
           <a
@@ -63,7 +172,6 @@ export function ProjectsSection() {
               key={project.id}
               type="button"
               data-folder-id={project.id}
-              data-ac-stagger="out"
               aria-expanded={isOpen}
               onClick={() => {
                 const nextId = isOpen ? null : project.id;
@@ -80,9 +188,6 @@ export function ProjectsSection() {
               style={
                 {
                   ["--ac-delay" as string]: `${idx * 75}ms`,
-                  ...(project.accent
-                    ? { ["--venture-accent" as string]: project.accent }
-                    : {}),
                 } as React.CSSProperties
               }
             >
@@ -116,45 +221,60 @@ export function ProjectsSection() {
         })}
       </div>
 
-      {activeProject && (
-        <div key={activeProject.id} className="project-details-panel ac-panel-unfurl">
+      {mounted &&
+        activeProject &&
+        createPortal(
           <div
-            className="project-panel-toolbar"
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              marginBottom: "20px",
-            }}
+            className="project-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={activeProject.title}
+            onClick={() => setActiveId(null)}
           >
-            <span style={{ fontSize: "13px", color: "var(--sc-ink-soft)" }}>
-              {activeProject.category}
-            </span>
-            <button
-              type="button"
-              onClick={() => setActiveId(null)}
-              className="icon-button"
-              aria-label="Close project details"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                cursor: "pointer",
-              }}
+            <div
+              key={activeProject.id}
+              className="project-modal-dialog"
+              data-lenis-prevent
+              onClick={(e) => e.stopPropagation()}
             >
-              <X size={18} />
-            </button>
-          </div>
+              <div className="project-details-panel">
+                <div
+                  className="project-panel-toolbar"
+                  style={{
+                    display: "flex",
+                    justifyContent: "flex-end",
+                    alignItems: "center",
+                    marginBottom: "8px",
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActiveId(null)}
+                    className="icon-button"
+                    aria-label="Close project details"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
 
-          <div className="project-studies">
-            {activeProject.kind === "case-study" ? (
-              <CaseStudyView project={activeProject} />
-            ) : (
-              <ShowcaseView project={activeProject} />
-            )}
-          </div>
-        </div>
-      )}
+                <div className="project-studies">
+                  {activeProject.kind === "case-study" ? (
+                    <CaseStudyView project={activeProject} />
+                  ) : (
+                    <ShowcaseView project={activeProject} />
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
       </div>
     </section>
   );
