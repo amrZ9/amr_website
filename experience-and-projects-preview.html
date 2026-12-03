@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Experience &amp; Projects — Amr Ahmed (Interactive Preview)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ============================================================
+       DESIGN TOKENS (Matches amr_website light & dark themes)
+       ============================================================ */
+    :root {
+      color-scheme: light;
+      --sc-canvas: #ffffff;
+      --sc-surface: #f5f5f5;
+      --sc-ink: #141414;
+      --sc-ink-soft: #5b5a57;
+      --sc-accent: #e04826;
+      --sc-accent-ink: #ffffff;
+      --sc-font-display: "Space Grotesk", Arial, sans-serif;
+      --sc-font-text: "Space Grotesk", Arial, sans-serif;
+      --line: #e5e5e5;
+      --surface-strong: #ebebeb;
+      --accent-wash: #efefef;
+      --ease: cubic-bezier(.22, 1, .36, 1);
+      --gutter: clamp(24px, 9vw, 130px);
+      --section-space: clamp(80px, 8vw, 120px);
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --sc-canvas: #171716;
+      --sc-surface: #232321;
+      --sc-ink: #f5f4f0;
+      --sc-ink-soft: #bdbcb6;
+      --sc-accent: #f26444;
+      --sc-accent-ink: #171716;
+      --line: #3b3b36;
+      --surface-strong: #30302c;
+      --accent-wash: #35352f;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 110px;
+    }
+
+    body {
+      margin: 0;
+      background: var(--sc-canvas);
+      color: var(--sc-ink);
+      font-family: var(--sc-font-text);
+      font-size: 16px;
+      line-height: 1.6;
+      letter-spacing: -0.015em;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+      padding-top: 84px;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    h1, h2, h3, h4 {
+      font-family: var(--sc-font-display);
+      letter-spacing: -0.02em;
+      font-weight: 600;
+      text-wrap: balance;
+    }
+
+    h2 {
+      margin: 0 0 48px;
+      font-size: clamp(44px, 5.3vw, 76px);
+      line-height: 1;
+    }
+
+    .wrap {
+      width: min(calc(100% - var(--gutter) * 2), 1180px);
+      margin-inline: auto;
+    }
+
+    .section-pad {
+      padding-block: var(--section-space);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ============================================================
+       FLOATING PILL HEADER & PAGE SWITCHER
+       ============================================================ */
+    .site-header {
+      position: fixed;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      width: min(560px, calc(100% - 32px));
+    }
+
+    .header-inner {
+      background: #141414;
+      color: #f8f7f4;
+      border-radius: 20px;
+      height: 58px;
+      padding: 8px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.35);
+    }
+
+    :root[data-theme="dark"] .header-inner {
+      background: #1f1f1d;
+      border: 1px solid var(--line);
+    }
+
+    .wordmark {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      padding-left: 4px;
+    }
+
+    .view-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 4px;
+      border-radius: 12px;
+    }
+
+    .view-tab {
+      border: 0;
+      background: transparent;
+      color: #bdbcb6;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 9px;
+      transition: background 0.18s, color 0.18s;
+    }
+
+    .view-tab:hover {
+      color: #ffffff;
+    }
+
+    .view-tab[aria-pressed="true"] {
+      background: #f8f7f4;
+      color: #141414;
+      font-weight: 600;
+    }
+
+    .theme-toggle {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 0;
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8f7f4;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.18s;
+    }
+
+    .theme-toggle:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    /* ============================================================
+       EXPERIENCE SECTION (5-Column Staggered Curved Roadmap)
+       ============================================================ */
+    .experience-section {
+      padding-block: 80px 80px;
+    }
+
+    .experience-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 32px;
+      margin-bottom: 48px;
+    }
+
+    .experience-heading h2 {
+      margin: 0;
+    }
+
+    .experience-heading > p {
+      color: var(--sc-ink-soft);
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.5;
+    }
+
+    .journey-roadmap {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 28px;
+      margin-top: 64px;
+      padding-top: 24px;
+      position: relative;
+    }
+
+    .journey-road {
+      pointer-events: none;
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      inset: 0;
+      overflow: visible;
+    }
+
+    .journey-road path {
+      fill: none;
+      stroke-linecap: round;
+    }
+
+    .journey-road-base {
+      stroke: var(--line);
+      stroke-width: 2px;
+      stroke-dasharray: 3 7;
+    }
+
+    .journey-road-ink {
+      stroke: var(--sc-ink);
+      stroke-width: 1.5px;
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1px;
+    }
+
+    .journey-roadmap[data-drawn="true"] .journey-road-ink {
+      animation: 1.6s var(--ease) both career-road-draw;
+    }
+
+    @keyframes career-road-draw {
+      0% { stroke-dashoffset: 1px; }
+      100% { stroke-dashoffset: 0; }
+    }
+
+    .journey-stop {
+      min-width: 0;
+      padding-top: 0;
+      position: relative;
+    }
+
+    .journey-stop-content {
+      background: var(--sc-canvas);
+      position: relative;
+    }
+
+    .journey-freelance { padding-top: 100px; }
+    .journey-masters { padding-top: 20px; }
+    .journey-internship { padding-top: 100px; }
+    .journey-bachelors { padding-top: 20px; }
+
+    .journey-stop-marker {
+      border: 1px solid var(--sc-ink);
+      background: var(--sc-canvas);
+      border-radius: 50%;
+      width: 38px;
+      height: 38px;
+      margin: 0 auto 36px;
+      display: grid;
+      place-items: center;
+    }
+
+    .journey-stop-marker > span {
+      background: var(--sc-ink);
+      border-radius: 50%;
+      width: 10px;
+      height: 10px;
+    }
+
+    .journey-now .journey-stop-marker {
+      background: var(--sc-ink);
+      color: var(--sc-canvas);
+    }
+
+    .journey-now .journey-stop-marker > span {
+      background: var(--sc-canvas);
+    }
+
+    .journey-date {
+      color: var(--sc-ink-soft);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      min-height: 28px;
+      margin: 0 0 18px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .journey-current {
+      color: var(--sc-canvas);
+      background: var(--sc-ink);
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.4;
+    }
+
+    .journey-stop h3 {
+      letter-spacing: -0.03em;
+      margin: 0 0 22px;
+      font-size: clamp(22px, 1.9vw, 28px);
+      font-weight: 600;
+      line-height: 1.12;
+    }
+
+    .journey-place {
+      margin: 0 0 16px;
+      font-size: 18px;
+      font-weight: 500;
+      line-height: 1.5;
+    }
+
+    .journey-place > span {
+      color: var(--sc-ink-soft);
+      margin-top: 4px;
+      font-size: 14px;
+      font-weight: 400;
+      display: block;
+    }
+
+    .journey-description {
+      color: var(--sc-ink-soft);
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.65;
+    }
+
+    /* ============================================================
+       PROJECTS SECTION (Interactive 3D Folders + Case Study Panel)
+       ============================================================ */
+    .section-divider {
+      border: 0;
+      border-top: 1px solid var(--line);
+      margin: 0 auto;
+      width: min(calc(100% - var(--gutter) * 2), 1180px);
+    }
+
+    .projects-section {
+      padding-top: 80px;
+    }
+
+    .projects-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .projects-header h2 {
+      margin: 0;
+    }
+
+    .projects-intro {
+      max-width: 520px;
+      color: var(--sc-ink-soft);
+      margin: 20px 0 32px;
+      font-size: 17px;
+      line-height: 1.6;
+    }
+
+    .project-folder-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 24px;
+      padding-top: 24px;
+    }
+
+    .project-folder {
+      text-align: left;
+      width: 100%;
+      color: var(--sc-ink);
+      background: transparent;
+      border: 0;
+      border-radius: 16px;
+      padding: 0;
+      display: block;
+      align-self: start;
+    }
+
+    .project-folder:focus-visible {
+      outline: 2px solid var(--sc-ink);
+      outline-offset: 8px;
+    }
+
+    .folder-scene {
+      perspective: 900px;
+      height: 260px;
+      display: block;
+      position: relative;
+    }
+
+    .folder-back {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface-strong);
+      position: absolute;
+      inset: 62px 8px 16px;
+    }
+
+    .folder-back::before {
+      content: "";
+      background: var(--surface-strong);
+      border: 1px solid var(--line);
+      border-bottom: 0;
+      border-radius: 12px 16px 0 0;
+      width: 44%;
+      height: 30px;
+      position: absolute;
+      top: -23px;
+      left: -1px;
+    }
+
+    .folder-paper {
+      border: 1px solid var(--line);
+      background: var(--sc-canvas);
+      transform-origin: 50% 100%;
+      height: 166px;
+      transition: transform 0.45s var(--ease);
+      border-radius: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px;
+      font-size: 12px;
+      font-weight: 600;
+      position: absolute;
+      top: 55px;
+      left: 12%;
+      right: 12%;
+      box-shadow: 0 10px 20px -14px rgba(0, 0, 0, 0.4);
+    }
+
+    .folder-paper-back {
+      transform: translate(-12px, -5px) rotate(-9deg);
+    }
+
+    .folder-paper-preview {
+      padding: 6px;
+      overflow: hidden;
+      transform: translate(10px, -1px) rotate(6deg);
+    }
+
+    .folder-paper-front {
+      transform: translateY(18px) rotate(-2deg);
+    }
+
+    .folder-paper-lines {
+      border-block: 1px solid var(--line);
+      height: 36px;
+      position: relative;
+    }
+
+    .folder-paper-lines::after {
+      content: "";
+      background: var(--line);
+      height: 1px;
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 28%;
+    }
+
+    .folder-case-preview {
+      background: var(--sc-surface);
+      border-radius: 5px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 115px;
+      padding: 10px;
+    }
+
+    .folder-case-preview > span {
+      font-size: 10px;
+      font-weight: 400;
+      color: var(--sc-ink-soft);
+    }
+
+    .folder-case-preview > strong {
+      letter-spacing: -0.02em;
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.1;
+    }
+
+    .folder-front {
+      border: 1px solid color-mix(in srgb, var(--sc-ink) 18%, transparent);
+      background: color-mix(in srgb, var(--sc-surface) 75%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 20px;
+      position: absolute;
+      inset: 107px 0 8px;
+      transform-origin: 50% 100%;
+      transition: transform 0.45s var(--ease), background-color 0.45s;
+      box-shadow: 0 18px 25px -20px rgba(0, 0, 0, 0.5);
+    }
+
+    .folder-front::before {
+      content: "";
+      border: 1px solid color-mix(in srgb, var(--sc-ink) 18%, transparent);
+      border-bottom: 0;
+      background: color-mix(in srgb, var(--sc-surface) 88%, transparent);
+      border-radius: 12px 16px 0 0;
+      width: 46%;
+      height: 22px;
+      position: absolute;
+      top: -17px;
+      left: -1px;
+    }
+
+    .folder-front-title {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .folder-open-icon {
+      background: var(--venture-accent, var(--sc-accent));
+      width: 36px;
+      height: 36px;
+      color: #ffffff;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .folder-caption {
+      color: var(--sc-ink-soft);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px 12px;
+      padding: 14px 4px;
+      font-size: 13px;
+    }
+
+    .folder-caption-action {
+      color: var(--sc-ink);
+      font-weight: 600;
+    }
+
+    .project-folder:hover .folder-paper-back,
+    .project-folder[aria-expanded="true"] .folder-paper-back {
+      transform: translate(-22px, -34px) rotate(-14deg);
+    }
+
+    .project-folder:hover .folder-paper-preview,
+    .project-folder[aria-expanded="true"] .folder-paper-preview {
+      transform: translate(20px, -44px) rotate(10deg);
+    }
+
+    .project-folder:hover .folder-paper-front,
+    .project-folder[aria-expanded="true"] .folder-paper-front {
+      transform: translateY(-10px) rotate(-3deg);
+    }
+
+    .project-folder:hover .folder-front,
+    .project-folder[aria-expanded="true"] .folder-front {
+      transform: rotateX(-25deg);
+    }
+
+    /* Project Details Panel */
+    .project-details-panel {
+      border-top: 1px solid var(--line);
+      margin-top: 48px;
+      padding-top: 24px;
+      animation: panelFadeIn 0.35s var(--ease);
+    }
+
+    @keyframes panelFadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .project-panel-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      font-size: 14px;
+      color: var(--sc-ink-soft);
+    }
+
+    .icon-button {
+      border: 1px solid var(--line);
+      background: transparent;
+      border-radius: 8px;
+      width: 40px;
+      height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-button:hover {
+      background: var(--sc-surface);
+    }
+
+    .project-study {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      align-items: start;
+      gap: 48px;
+    }
+
+    .case-study-overview {
+      position: sticky;
+      top: 110px;
+    }
+
+    .project-category {
+      color: var(--sc-ink-soft);
+      margin: 0 0 12px;
+      font-size: 13px;
+    }
+
+    .study-content h3 {
+      margin: 0 0 4px;
+      font-size: 32px;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    .case-study-summary {
+      letter-spacing: -0.02em;
+      max-width: 38ch;
+      margin: 20px 0 28px;
+      font-size: clamp(18px, 1.6vw, 22px);
+      line-height: 1.5;
+    }
+
+    .case-study-facts {
+      border-block: 1px solid var(--line);
+      display: grid;
+      gap: 14px;
+      margin: 0;
+      padding-block: 22px;
+    }
+
+    .case-study-facts > div {
+      display: grid;
+      grid-template-columns: 100px minmax(0, 1fr);
+      gap: 16px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .case-study-facts dt {
+      color: var(--sc-ink-soft);
+    }
+
+    .case-study-facts dd {
+      margin: 0;
+      font-weight: 500;
+    }
+
+    .case-study-narrative {
+      min-width: 0;
+    }
+
+    .case-study-section + .case-study-section {
+      border-top: 1px solid var(--line);
+      margin-top: 36px;
+      padding-top: 28px;
+    }
+
+    .case-study-section h4 {
+      letter-spacing: -0.02em;
+      margin: 0 0 16px;
+      font-size: 23px;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    .case-study-section p {
+      color: var(--sc-ink-soft);
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.7;
+    }
+
+    .case-study-delivery {
+      margin: 0;
+      padding-left: 22px;
+      list-style: decimal;
+      color: var(--sc-ink-soft);
+      font-size: 15px;
+      line-height: 1.65;
+    }
+
+    .case-study-delivery li {
+      padding-left: 8px;
+    }
+
+    .case-study-delivery li + li {
+      margin-top: 20px;
+    }
+
+    /* ============================================================
+       RESPONSIVE BREAKPOINTS
+       ============================================================ */
+    @media (max-width: 1180px) {
+      .project-folder-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 1000px) {
+      .journey-roadmap {
+        grid-template-columns: 1fr;
+        gap: 44px;
+        margin-top: 40px;
+        padding-top: 0;
+      }
+      .journey-stop {
+        display: grid;
+        grid-template-columns: 38px minmax(0, 1fr);
+        gap: 20px;
+      }
+      .journey-freelance,
+      .journey-masters,
+      .journey-internship,
+      .journey-bachelors {
+        padding-top: 0;
+      }
+      .journey-stop-marker {
+        margin: 0;
+      }
+      .journey-stop-content {
+        padding-top: 4px;
+      }
+      .project-study {
+        grid-template-columns: 1fr;
+        gap: 32px;
+      }
+      .case-study-overview {
+        position: static;
+      }
+    }
+
+    @media (max-width: 700px) {
+      :root {
+        --gutter: 24px;
+      }
+      .experience-heading {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+      }
+      .project-folder-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Floating Pill Navigation -->
+  <header class="site-header">
+    <div class="header-inner">
+      <span class="wordmark">Amr.</span>
+      <nav class="view-tabs" aria-label="Page View">
+        <button type="button" class="view-tab" data-view="both" aria-pressed="true">Both</button>
+        <button type="button" class="view-tab" data-view="experience" aria-pressed="false">Experience</button>
+        <button type="button" class="view-tab" data-view="projects" aria-pressed="false">Projects</button>
+      </nav>
+      <button type="button" class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode" title="Toggle dark/light theme">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============================================================
+         1. EXPERIENCE PAGE SECTION
+         ============================================================ -->
+    <section id="experience" class="experience-section section-pad">
+      <div class="wrap">
+        <div class="experience-heading">
+          <h2 id="expHeading">Experience.</h2>
+          <p id="expSubheading">Current work.<br />Back to the foundations.</p>
+        </div>
+
+        <div id="journeyRoadmap" class="journey-roadmap" data-drawn="true">
+          <svg id="journeyRoadSvg" class="journey-road" preserveAspectRatio="none" aria-hidden="true">
+            <path id="journeyRoadBase" class="journey-road-base" d="" />
+            <path id="journeyRoadInk" class="journey-road-ink" d="" pathLength="1" />
+          </svg>
+          <!-- Experience stops are rendered here from EXPERIENCE_DATA -->
+        </div>
+      </div>
+    </section>
+
+    <hr id="sectionDivider" class="section-divider" />
+
+    <!-- ============================================================
+         2. PROJECTS PAGE SECTION
+         ============================================================ -->
+    <section id="projects" class="projects-section wrap section-pad">
+      <div class="projects-header">
+        <h2>
+          Featured<br />
+          Ventures &amp; Projects
+        </h2>
+        <a href="https://www.linkedin.com/in/amr-z9/" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;font-weight:500;">
+          LinkedIn
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 7h10v10"></path>
+            <path d="M7 17 17 7"></path>
+          </svg>
+        </a>
+      </div>
+
+      <p class="projects-intro" id="projectsIntro"></p>
+
+      <div id="projectFolderGrid" class="project-folder-grid">
+        <!-- Project folders are rendered here from PROJECTS_DATA -->
+      </div>
+
+      <div id="projectDetailsPanel" class="project-details-panel hidden">
+        <div class="project-panel-toolbar">
+          <span id="panelCategory"></span>
+          <button type="button" id="closePanelBtn" class="icon-button" aria-label="Close project details">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18"></path>
+              <path d="m6 6 12 12"></path>
+            </svg>
+          </button>
+        </div>
+        <div id="projectStudiesContainer" class="project-studies"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /* ============================================================
+       EDITABLE CONTENT DATA (Easy for GPT to read & rearrange)
+       ============================================================ */
+    const EXPERIENCE_DATA = {
+      heading: "Experience.",
+      subheading: "Current work.\nBack to the foundations.",
+      items: [
+        {
+          id: "dazu-role",
+          variant: "journey-now",
+          badge: "Current role",
+          date: "Sep 2026 – Present",
+          title: "Growth & Marketing",
+          place: "DAZU (Bright Creations)",
+          location: "Giza",
+          description:
+            "Driving growth strategy, KPI operations, and multi-line marketing execution across DAZU Wealth, Business, and Realty."
+        },
+        {
+          id: "betychef-role",
+          variant: "journey-freelance",
+          date: "Oct 2025 – Sep 2026",
+          title: "Founder | Product & Growth Lead",
+          place: "BetyChef",
+          description:
+            "Built and launched a homemade food marketplace on App Store & Google Play (100+ interviews, 10 chefs, 59 pre-marketing downloads)."
+        },
+        {
+          id: "mba-aast",
+          variant: "journey-masters",
+          date: "Oct 2024 – Oct 2026",
+          title: "MBA | Marketing",
+          place: "Arab Academy for Science & Technology",
+          description:
+            "Master of Business Administration specializing in Marketing, paired with hands-on venture building."
+        },
+        {
+          id: "cx-egyv",
+          variant: "journey-internship",
+          date: "Mar 2024 – Sep 2026",
+          title: "Founder (Egy-V) & CX Specialist",
+          place: "Concentrix · Alorica",
+          location: "International Accounts",
+          description:
+            "Founded Egy-V (Jul–Oct 2025) and delivered global customer support for Booking.com, HSBC, Expedia, and QVC using Amadeus & Farelogix."
+        },
+        {
+          id: "bba-foundations",
+          variant: "journey-bachelors",
+          date: "2017 – 2022",
+          title: "BBA & Early Foundations",
+          place: "Helwan University · Egypt Laptop · Carrefour",
+          description:
+            "BBA graduate; ~1M EGP hardware sales (15–20% of branch target, Employee of the Month) and Operations Intern at Carrefour."
+        }
+      ]
+    };
+
+    const PROJECTS_DATA = {
+      intro:
+        "Ventures founded, growth initiatives led, and early product builds. Open a folder to explore each story.",
+      items: [
+        {
+          id: "betychef",
+          accent: "#f59e0b",
+          title: "BetyChef",
+          subtitle: "Homemade food marketplace",
+          folderLabel: "Venture case study",
+          folderAction: "Read case study",
+          category: "BetyChef · Oct 2025 – Sep 2026",
+          summary:
+            "A homemade food delivery marketplace app connecting homemade food chefs directly with customers — validated with 100+ chef interviews, rebuilt using AI tools, and launched on the Apple App Store and Google Play.",
+          facts: [
+            { label: "Role", value: "Founder | Product & Growth Lead" },
+            { label: "Platforms", value: "Apple App Store & Google Play" },
+            { label: "Traction", value: "10 chefs · 59 pre-marketing downloads" },
+            { label: "Partners", value: "Runners Co. · Paymob" }
+          ],
+          narrative: [
+            {
+              title: "Validation & Product Ownership",
+              steps: [
+                "Conducted 100+ direct conversations with homemade food chefs to confirm demand and define MVP scope before development began.",
+                "Owned end-to-end product development, UX, vendor onboarding, customer segmentation, target market, and brand identity.",
+                "Independently rebuilt and launched the app on the Apple App Store and Google Play using AI tools after development support fell through, driving real orders and collaborations."
+              ]
+            },
+            {
+              title: "Growth & Operations",
+              steps: [
+                "Onboarded 10 chefs (supply-side) and reached 59 downloads (demand-side) pre-marketing to validate product-market fit before paid spend.",
+                "Built a multi-channel launch content plan across Facebook, Instagram, and LinkedIn (12-post launch calendar).",
+                "Outsourced delivery to Runners Co., signed a payment gateway partnership with Paymob, and hired a dedicated supply-side acquisition lead."
+              ]
+            }
+          ]
+        },
+        {
+          id: "dazu-growth",
+          accent: "#10b981",
+          title: "DAZU Growth",
+          subtitle: "Multi-line growth strategy",
+          folderLabel: "Current role",
+          folderAction: "Read overview",
+          category: "DAZU (Bright Creations) · Sep 2026 – Present",
+          summary:
+            "Driving growth strategy, marketing operations, and campaign execution across DAZU's Wealth, Business, and Realty lines.",
+          facts: [
+            { label: "Role", value: "Growth & Marketing" },
+            { label: "Company", value: "DAZU (Bright Creations)" },
+            { label: "Lines", value: "Wealth · Business · Realty" },
+            { label: "Agency", value: "Media Republic" }
+          ],
+          narrative: [
+            {
+              title: "Strategy & Execution",
+              steps: [
+                "Develop growth strategies and marketing initiatives across DAZU Wealth, Business, and Realty.",
+                "Coordinate with Media Republic on brand direction, content planning, campaign execution, and marketing deliverables.",
+                "Build growth programs and conversion initiatives to improve acquisition, activation, and customer engagement.",
+                "Establish marketing operations, KPI tracking, budgets, and campaign calendars for measurable growth."
+              ]
+            }
+          ]
+        },
+        {
+          id: "egy-v",
+          accent: "#d97706",
+          title: "Egy-V",
+          subtitle: "Egypt heritage ticketing",
+          folderLabel: "Venture case study",
+          folderAction: "Read case study",
+          category: "Egy-V · Jul 2025 – Oct 2025",
+          summary:
+            "A one-stop platform to discover Egypt's historical sites and book entry tickets online — like a digital gateway to Egypt's heritage.",
+          facts: [
+            { label: "Role", value: "Founder" },
+            { label: "Entity", value: "Registered company (Anovera)" },
+            { label: "Database", value: "30+ historical & cultural sites" },
+            { label: "Outcome", value: "Disciplined shutdown on B2G blocker" }
+          ],
+          narrative: [
+            {
+              title: "Execution & Market Sizing",
+              steps: [
+                "Validated market demand and scoped an MVP through independent research, surveys, and site-level data collection.",
+                "Registered Anovera and modeled revenue and cost forecasts to inform the business plan and go-to-market approach.",
+                "Commissioned a freelance team to build the platform website and compiled a database of 30+ historical and cultural sites."
+              ]
+            },
+            {
+              title: "Strategic Decision",
+              paragraphs: [
+                "Pursued a B2G partnership with eFinance for ticketing integration under the ministry's digitization initiative. When required government approvals did not materialize, concluded the B2G model wasn't viable and made the disciplined founder call to pull the plug."
+              ]
+            }
+          ]
+        },
+        {
+          id: "early-ventures",
+          accent: "#38bdf8",
+          title: "Mal3ab & PLASEA",
+          subtitle: "Early product leadership",
+          folderLabel: "Project archive",
+          folderAction: "Read projects",
+          category: "Student Ventures · 2020 – 2022",
+          summary:
+            "Early product strategy, team leadership, and go-to-market initiatives across a nationwide sports-booking marketplace concept and a seaweed sustainability venture.",
+          facts: [
+            { label: "Mal3ab", value: "Project Manager · Team of 15" },
+            { label: "PLASEA", value: "Enactus Helwan · Sustainability" },
+            { label: "Focus", value: "MVP scoping, BMC & GTM" }
+          ],
+          narrative: [
+            {
+              title: "Mal3ab | X Project (Nov 2020 – Aug 2021)",
+              paragraphs: [
+                "Led a team of 15 as Project Manager covering product strategy, MVP scoping, Business Model Canvas, and go-to-market planning for a football-field booking marketplace across Egypt. A similar concept later aired on Shark Tank, validating the original market insight."
+              ]
+            },
+            {
+              title: "PLASEA | Enactus Helwan University (Apr 2021 – Sep 2022)",
+              paragraphs: [
+                "Contributed to MVP development, early-stage product iteration, and marketing segmentation for a sustainability initiative producing biodegradable plastic bags from seaweed."
+              ]
+            }
+          ]
+        }
+      ]
+    };
+
+    /* ============================================================
+       RENDER EXPERIENCE ROADMAP + DYNAMIC CURVED SVG LINE
+       ============================================================ */
+    const roadmapEl = document.getElementById("journeyRoadmap");
+    const roadSvg = document.getElementById("journeyRoadSvg");
+    const roadBase = document.getElementById("journeyRoadBase");
+    const roadInk = document.getElementById("journeyRoadInk");
+
+    function renderExperience() {
+      document.getElementById("expHeading").textContent = EXPERIENCE_DATA.heading;
+      document.getElementById("expSubheading").innerHTML =
+        EXPERIENCE_DATA.subheading.replace("\n", "<br />");
+
+      EXPERIENCE_DATA.items.forEach((item) => {
+        const article = document.createElement("article");
+        article.className = `journey-stop ${item.variant}`;
+        article.innerHTML = `
+          <span class="journey-stop-marker" aria-hidden="true"><span></span></span>
+          <div class="journey-stop-content">
+            <p class="journey-date">
+              ${item.badge ? `<span class="journey-current">${item.badge}</span>` : ""}
+              ${item.date}
+            </p>
+            <h3>${item.title}</h3>
+            <p class="journey-place">
+              ${item.place}
+              ${item.location ? `<span>${item.location}</span>` : ""}
+            </p>
+            <p class="journey-description">${item.description}</p>
+          </div>
+        `;
+        roadmapEl.appendChild(article);
+      });
+    }
+
+    function measureRoad() {
+      if (roadmapEl.offsetParent === null) return;
+      const rect = roadmapEl.getBoundingClientRect();
+      const markers = Array.from(roadmapEl.querySelectorAll(".journey-stop-marker")).map((m) => {
+        const mr = m.getBoundingClientRect();
+        return {
+          x: mr.left - rect.left + mr.width / 2,
+          y: mr.top - rect.top + mr.height / 2
+        };
+      });
+
+      if (markers.length < 2) return;
+      const isMobile = window.matchMedia("(max-width: 1000px)").matches;
+      let d = `M ${markers[0].x} ${markers[0].y}`;
+      for (let i = 1; i < markers.length; i++) {
+        const prev = markers[i - 1];
+        const curr = markers[i];
+        if (isMobile) {
+          const midY = (prev.y + curr.y) / 2;
+          d += ` C ${prev.x + 28} ${midY}, ${curr.x - 20} ${midY}, ${curr.x} ${curr.y}`;
+        } else {
+          const midX = (prev.x + curr.x) / 2;
+          d += ` C ${midX} ${prev.y}, ${midX} ${curr.y}, ${curr.x} ${curr.y}`;
+        }
+      }
+      roadSvg.setAttribute("viewBox", `0 0 ${rect.width || 1} ${rect.height || 1}`);
+      roadBase.setAttribute("d", d);
+      roadInk.setAttribute("d", d);
+    }
+
+    /* ============================================================
+       RENDER INTERACTIVE PROJECT FOLDERS & CASE STUDY PANEL
+       ============================================================ */
+    let activeProjectId = PROJECTS_DATA.items[0]?.id || null;
+    const folderGrid = document.getElementById("projectFolderGrid");
+    const detailsPanel = document.getElementById("projectDetailsPanel");
+    const panelCategory = document.getElementById("panelCategory");
+    const studiesContainer = document.getElementById("projectStudiesContainer");
+
+    function renderProjects() {
+      document.getElementById("projectsIntro").textContent = PROJECTS_DATA.intro;
+      folderGrid.innerHTML = "";
+
+      PROJECTS_DATA.items.forEach((project) => {
+        const isOpen = activeProjectId === project.id;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `project-folder${isOpen ? " is-open" : ""}`;
+        btn.setAttribute("aria-expanded", String(isOpen));
+        if (project.accent) {
+          btn.style.setProperty("--venture-accent", project.accent);
+        }
+        btn.innerHTML = `
+          <span class="folder-scene">
+            <span class="folder-back"></span>
+            <span class="folder-paper folder-paper-back">
+              <span class="folder-paper-lines"></span>
+            </span>
+            <span class="folder-paper folder-paper-preview">
+              <span class="folder-case-preview">
+                <span>${project.folderLabel}</span>
+                <strong>${project.title}</strong>
+              </span>
+            </span>
+            <span class="folder-paper folder-paper-front"></span>
+            <span class="folder-front">
+              <span class="folder-front-title">${project.title}</span>
+              <span class="folder-open-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"></path>
+                </svg>
+              </span>
+            </span>
+          </span>
+          <span class="folder-caption">
+            <span>${project.subtitle}</span>
+            <span class="folder-caption-action">${isOpen ? "Close" : project.folderAction}</span>
+          </span>
+        `;
+        btn.addEventListener("click", () => {
+          activeProjectId = isOpen ? null : project.id;
+          renderProjects();
+        });
+        folderGrid.appendChild(btn);
+      });
+
+      const active = PROJECTS_DATA.items.find((p) => p.id === activeProjectId);
+      if (!active) {
+        detailsPanel.classList.add("hidden");
+        return;
+      }
+
+      detailsPanel.classList.remove("hidden");
+      panelCategory.textContent = active.category;
+
+      const factsHtml = active.facts
+        ? `<dl class="case-study-facts">
+            ${active.facts.map((f) => `<div><dt>${f.label}</dt><dd>${f.value}</dd></div>`).join("")}
+          </dl>`
+        : "";
+
+      const narrativeHtml = active.narrative
+        ? `<div class="case-study-narrative">
+            ${active.narrative
+              .map(
+                (sec) => `
+              <section class="case-study-section">
+                <h4>${sec.title}</h4>
+                ${sec.paragraphs ? sec.paragraphs.map((p) => `<p>${p}</p>`).join("") : ""}
+                ${
+                  sec.steps
+                    ? `<ol class="case-study-delivery">${sec.steps.map((s) => `<li>${s}</li>`).join("")}</ol>`
+                    : ""
+                }
+              </section>
+            `
+              )
+              .join("")}
+          </div>`
+        : "";
+
+      studiesContainer.innerHTML = `
+        <article class="project-study">
+          <div class="case-study-overview study-content">
+            <p class="project-category">${active.category}</p>
+            <h3>${active.title}</h3>
+            <p class="case-study-summary">${active.summary}</p>
+            ${factsHtml}
+          </div>
+          ${narrativeHtml}
+        </article>
+      `;
+    }
+
+    document.getElementById("closePanelBtn").addEventListener("click", () => {
+      activeProjectId = null;
+      renderProjects();
+    });
+
+    /* ============================================================
+       VIEW SWITCHER (Both / Experience / Projects) & THEME TOGGLE
+       ============================================================ */
+    const expSection = document.getElementById("experience");
+    const projSection = document.getElementById("projects");
+    const divider = document.getElementById("sectionDivider");
+
+    document.querySelectorAll(".view-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const view = tab.dataset.view;
+        document.querySelectorAll(".view-tab").forEach((t) =>
+          t.setAttribute("aria-pressed", String(t === tab))
+        );
+        expSection.classList.toggle("hidden", view === "projects");
+        projSection.classList.toggle("hidden", view === "experience");
+        divider.classList.toggle("hidden", view !== "both");
+        if (view !== "projects") {
+          requestAnimationFrame(measureRoad);
+        }
+      });
+    });
+
+    document.getElementById("themeToggle").addEventListener("click", () => {
+      const root = document.documentElement;
+      const isDark = root.getAttribute("data-theme") === "dark";
+      root.setAttribute("data-theme", isDark ? "light" : "dark");
+    });
+
+    /* Initialize */
+    renderExperience();
+    renderProjects();
+    window.addEventListener("resize", measureRoad);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(measureRoad);
+    }
+    requestAnimationFrame(measureRoad);
+  </script>
+</body>
+</html>

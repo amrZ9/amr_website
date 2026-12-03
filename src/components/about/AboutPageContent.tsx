@@ -174,8 +174,8 @@ export function AboutPageContent() {
               className="about-hero-sub about-enter-fade"
               style={{ ["--d" as string]: "260ms" }}
             >
-              My journey across business, entrepreneurship, marketing, and
-              technology — and the curiosity that connects them.
+              A founder turned growth marketer. I find what people need, build
+              it, and learn from what happens next.
             </p>
 
             <div
@@ -258,21 +258,22 @@ export function AboutPageContent() {
           <div className="about-story-opening" data-about-reveal>
             <span className="about-story-index">01 / A little about me</span>
             <p className="about-opening-line">
-              I&apos;m Amr Ahmed A.Aziz — working across growth, marketing, and
-              building products from Egypt.
+              I&apos;m Amr. I find what people need, then build it.
             </p>
             <div className="about-opening-copy">
               <p>
-                I hold a bachelor&apos;s degree in Business Administration from
-                Helwan University and an MBA in Marketing from AAST.
+                I&apos;m a 27-year-old growth and marketing professional and
+                founder based in Sheikh Zayed, Giza. I hold a Business
+                Administration degree from Helwan University and an MBA in
+                Marketing from the Arab Academy for Science, Technology &amp;
+                Maritime Transport.
               </p>
               <p>
-                My professional journey has taken me across sales, customer
-                experience, entrepreneurship, marketing, growth, and product
-                development. Working across these different areas has given me a
-                practical understanding of how businesses operate, how customers
-                think, and what it takes to take an idea from an initial concept
-                to something people can actually use.
+                My path wasn&apos;t a straight line. I started in retail sales,
+                moved through customer service on international accounts, then
+                built two ventures of my own. Each step taught me something
+                different: how customers decide, how they complain, and what
+                happens to an idea when it meets them.
               </p>
             </div>
           </div>
@@ -283,43 +284,99 @@ export function AboutPageContent() {
           >
             <span className="about-story-index">02 / Ventures</span>
             <div className="about-shift-heading">
-              I started Anovera to turn ideas into real ventures.
+              I registered Anovera to build my own ventures.
             </div>
             <div className="about-shift-copy">
               <p>
-                Through <strong>Anovera</strong>, the company I established, I
-                founded two ventures:{" "}
-                <a
-                  href="https://betychef.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="about-story-link"
-                >
-                  BetyChef<span>↗</span>
-                </a>
-                , a marketplace connecting customers with homemade food
-                providers, and{" "}
-                <a
-                  href="https://egy-v-sable.vercel.app/booking"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="about-story-link"
-                >
-                  Egy-V<span>↗</span>
-                </a>
-                , an initiative focused on Egyptian heritage and experiences.
+                Two came out of it, and both taught me more than any job.
               </p>
-              <p>
-                Building these ventures meant taking responsibility for
-                different aspects of the business, from identifying
-                opportunities and shaping business models to developing
-                products, thinking through customer experiences, and bringing
-                ideas to market. With BetyChef, I worked on building the
-                marketplace and its digital product, eventually taking a
-                hands-on role in rebuilding its application through AI-assisted
-                development. With Egy-V, I explored a different business
-                opportunity centered around making Egyptian heritage and
-                experiences more accessible.
+
+              <div className="about-venture-block">
+                <h3 className="about-venture-title">
+                  <a
+                    href="https://betychef.com/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="about-story-link"
+                  >
+                    BetyChef<span>↗</span>
+                  </a>
+                  <span className="about-venture-sub">
+                    A marketplace for homemade food
+                  </span>
+                </h3>
+                <p>
+                  Home chefs in Egypt run real businesses through WhatsApp and
+                  blurry photos. They barely have an order system, no delivery
+                  and no trusted place for customers to find them. BetyChef gave
+                  them one app: a profile, a menu, order management and
+                  payments, with delivery to be handled by a partner. Customers
+                  could discover chefs, see dishes and order in one place. The
+                  platform earned a commission: 10% on orders under 1,000 EGP
+                  and 15% above.
+                </p>
+                <p>
+                  It began when my mom struggled to find a cook for my
+                  sister&apos;s wedding. I spoke to 180+ chefs, built the
+                  operations guide, and shipped the customer app and chef
+                  dashboard to the App Store and Google Play myself. The soft
+                  launch brought ~100 downloads, 10 chefs and 8 real orders
+                  worth 2,865 EGP, and the 10% commission earned 287 EGP — the
+                  model worked as designed. Delivery was what ultimately held it
+                  back. I signed a payment partnership with Paymob and built our
+                  side of the Runners Co. delivery integration, but neither
+                  partner went live — and rather than keep pushing alone against
+                  an infrastructure problem I couldn&apos;t solve at that scale,
+                  I chose to stop.
+                </p>
+              </div>
+
+              <div className="about-venture-block">
+                <h3 className="about-venture-title">
+                  <a
+                    href="https://egy-v-sable.vercel.app/booking"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="about-story-link"
+                  >
+                    Egy-V<span>↗</span>
+                  </a>
+                  <span className="about-venture-sub">
+                    A digital gateway to Egypt&apos;s heritage
+                  </span>
+                </h3>
+                <p>
+                  It was sparked by a visit to the Gayer-Anderson Museum.
+                  I&apos;d searched online beforehand and found almost nothing,
+                  only to walk into a hidden gem — and if an Egyptian struggled
+                  to find it, a tourist had no chance. What began as a college
+                  catalog of heritage sites sat on the shelf until the business
+                  model clicked: selling the tickets.
+                </p>
+                <p>
+                  I built it around fast-track tickets at official prices with a
+                  5–10% service fee, personalised itineraries, verified
+                  multilingual stories, and a B2B offer for travel agencies,
+                  hotels, and schools. I positioned it in the gap between the
+                  two existing competitor platforms — Experience Egypt (which
+                  inspires without booking) and Egypt Monuments (which sells
+                  tickets without guiding the visit), both owned by e-Finance
+                  and its subsidiary Eswaq. I wrote the business plan, left
+                  Concentrix, registered Anovera, hired a dev team, and had a
+                  working platform covering 30+ sites within a month.
+                </p>
+                <p>
+                  Because my own plan flagged government ticket access as the
+                  make-or-break risk, I tested it first by calling e-Finance —
+                  and learned the state was already digitising ticket sales. I
+                  walked away and carried those lessons straight into BetyChef.
+                </p>
+              </div>
+
+              <p className="about-venture-takeaway">
+                Neither venture scaled, but both left me with habits I still
+                rely on: validate before you build, read a partner&apos;s real
+                priorities, and know when to walk away.
               </p>
             </div>
           </div>
@@ -330,7 +387,7 @@ export function AboutPageContent() {
           >
             <span className="about-story-index">03 / Today</span>
             <div className="about-shift-heading">
-              Today, I&apos;m working across growth, marketing, and business at{" "}
+              Today, I&apos;m building growth at{" "}
               <Link href="/projects" className="about-story-link">
                 DAZU<span>↗</span>
               </Link>
@@ -338,30 +395,34 @@ export function AboutPageContent() {
             </div>
             <div className="about-shift-copy">
               <p>
-                My responsibilities span marketing strategy, brand positioning,
-                go-to-market planning, product communication, and growth
-                initiatives across its different business lines. The role brings
-                together several areas of my experience: understanding a
-                business, positioning its products, and developing ways to reach
-                and grow its market.
+                At <strong>DAZU (Bright Creations)</strong> I run marketing
+                across DAZU Wealth, Business and Realty. I mapped the channels
+                and, with our agency Media Republic, took us from plan to a live
+                Facebook and Instagram launch in six weeks. We&apos;ve converted
+                ~10 early customers so far, and I&apos;m building the email
+                flows that come next.
               </p>
             </div>
           </div>
 
           <div className="about-story-interlude" data-about-reveal>
-            <span className="about-story-index">04 / What keeps me curious</span>
+            <span className="about-story-index">04 / How I build</span>
             <p className="about-interlude-statement">
-              Technology is changing <span>how things get built.</span>
+              AI changed <span>what one person can ship.</span>
             </p>
             <div className="about-interlude-copy">
               <p>
-                I&apos;m particularly interested in what AI makes possible for
-                individuals and small teams. I experiment with AI-assisted
-                development, automation, and emerging tools, applying them to
-                real products and workflows. Rebuilding BetyChef&apos;s
-                application is one example of taking a more direct role in
-                product development — moving from defining what a product should
-                do to actively working on how it gets built.
+                When my developer left BetyChef unfinished, I learned Claude
+                Code and shipped the app myself. That was the beginning. I now
+                use AI across my work: building and prototyping products,
+                designing and shipping this website, automating repetitive
+                tasks, and shipping side builds — including{" "}
+                <strong>Mr.Fin</strong> (a personal finance bot to track my
+                expenses), <strong>Ricoochet</strong> (an online game on the app
+                stores), and <strong>Coach Gim</strong> (a gym trainer bot). I
+                decide what to build and why, and AI helps me get there faster.
+                Tools I use include Claude Code, Antigravity, Lovable, Google AI
+                Studio, Notion and Gamma.
               </p>
             </div>
           </div>
@@ -372,25 +433,17 @@ export function AboutPageContent() {
           >
             <span className="about-story-index">05 / How I see it</span>
             <div className="about-thinking-statement">
-              I don&apos;t see myself belonging to one discipline.
+              I don&apos;t have one discipline.
               <br />
-              <span>What connects most of what I do is building.</span>
+              <span>I have a habit.</span>
             </div>
             <div className="about-shift-copy">
               <p>
-                My interests and experience span business, marketing,
-                technology, and product development. I approach problems by
-                understanding what needs to be done, figuring out what resources
-                and knowledge are required, and bringing the different pieces
-                together.
-              </p>
-              <p>
-                Whether it&apos;s starting a business, developing a product, or
-                working on a growth initiative, I&apos;m interested in moving
-                from an idea to something tangible. I like learning what I
-                don&apos;t know, getting close to the problem, and moving
-                between disciplines when that&apos;s what it takes to get
-                something done.
+                Get close to the customer, find what&apos;s really blocking
+                them, and build the smallest thing that tests it. It worked when
+                180 chefs told me delivery was the problem, not features. It
+                broke down when I tried to solve that alone. I learned from
+                both.
               </p>
             </div>
           </div>
@@ -417,17 +470,15 @@ export function AboutPageContent() {
             </h2>
             <div className="about-capability-detail">
               <p>
-                Understanding business opportunities and turning them into
-                viable ventures. My experience includes developing business
-                concepts, evaluating markets, shaping business models, and
-                taking ownership of the work required to establish and develop a
-                business.
+                Turning an opportunity into a testable business. I&apos;ve
+                validated demand, modeled revenue, registered a company, and
+                negotiated partnerships and a merger.
               </p>
               <ul className="about-capability-skills">
                 <li>Venture creation</li>
-                <li>Business development</li>
                 <li>Business models</li>
                 <li>Market research</li>
+                <li>Partnerships</li>
                 <li>Commercial planning</li>
               </ul>
             </div>
@@ -437,19 +488,17 @@ export function AboutPageContent() {
             <h2 className="about-capability-name">Growth &amp; Marketing</h2>
             <div className="about-capability-detail">
               <p>
-                Developing the strategies and activities that help businesses
-                position their products, reach the right audiences, and grow. My
-                work covers both strategic planning and execution, from
-                positioning and go-to-market strategies to customer acquisition,
-                activation, and performance measurement.
+                Planning and shipping the work that finds customers: segments,
+                channel plans, launches, and the email flows that follow. At
+                DAZU I took a launch from plan to live in six weeks.
               </p>
               <ul className="about-capability-skills">
-                <li>Growth strategy</li>
-                <li>Go-to-market planning</li>
+                <li>Go-to-market</li>
+                <li>Audience segmentation</li>
                 <li>Brand positioning</li>
-                <li>Marketing strategy</li>
-                <li>Customer acquisition</li>
-                <li>Marketing analytics</li>
+                <li>Meta Ads</li>
+                <li>Email flows</li>
+                <li>Analytics</li>
               </ul>
             </div>
           </div>
@@ -458,17 +507,16 @@ export function AboutPageContent() {
             <h2 className="about-capability-name">Product &amp; Technology</h2>
             <div className="about-capability-detail">
               <p>
-                Working across the business and product sides to turn ideas into
-                usable solutions. This includes shaping product concepts,
-                thinking through user experiences, planning features, and using
-                AI and modern development tools to prototype and build products.
+                Turning what customers need into something that works. I&apos;ve
+                scoped the MVP, designed the flows, and built and shipped a
+                mobile app with AI tools.
               </p>
               <ul className="about-capability-skills">
                 <li>Product thinking</li>
-                <li>Product development</li>
-                <li>UX and customer journeys</li>
+                <li>UX &amp; customer journeys</li>
                 <li>AI-assisted development</li>
                 <li>Rapid prototyping</li>
+                <li>App Store &amp; Google Play releases</li>
               </ul>
             </div>
           </div>
@@ -563,32 +611,30 @@ export function AboutPageContent() {
       <section className="about-closing">
         <div className="wrap">
           <div className="about-closing-inner" data-about-reveal>
-            <div>
+            <div className="about-closing-left">
               <span className="about-eyebrow">A work in progress</span>
-              <h2>
-                Still building.
-                <br />
-                Still exploring.
-              </h2>
-            </div>
-            <div className="about-closing-right">
+              <h2>Still building.</h2>
               <p>
-                I&apos;m always learning, testing ideas, and finding new ways to
-                turn possibilities into something useful. This site is where I
-                document some of that along the way.
+                I keep my work here in one place: what I&apos;ve built, what
+                I&apos;m building now, and what I&apos;m learning from both. I
+                also write about it on the{" "}
+                <Link href="/blog" className="about-story-link">
+                  blog<span>↗</span>
+                </Link>
+                .
               </p>
-              <div className="about-closing-links">
-                <Link className="about-cta" href="/cv">
-                  <span>View &amp; get my CV</span>
-                  <span className="about-cta-icon" aria-hidden="true">
-                    <ArrowUpRight size={14} />
-                  </span>
-                </Link>
-                <Link className="about-secondary-link" href="/projects">
-                  <span>Explore projects</span>
-                  <ArrowUpRight size={15} aria-hidden="true" />
-                </Link>
-              </div>
+            </div>
+            <div className="about-closing-links">
+              <Link className="about-cta" href="/cv">
+                <span>View &amp; get my CV</span>
+                <span className="about-cta-icon" aria-hidden="true">
+                  <ArrowUpRight size={14} />
+                </span>
+              </Link>
+              <Link className="about-secondary-link" href="/projects">
+                <span>Explore projects</span>
+                <ArrowUpRight size={15} aria-hidden="true" />
+              </Link>
             </div>
           </div>
         </div>
