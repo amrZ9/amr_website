@@ -21,6 +21,9 @@ export function ScrollRuler() {
   const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
     let raf = 0;
 
     const checkVisibility = () => {

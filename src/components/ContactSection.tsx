@@ -15,6 +15,7 @@ export function ContactSection() {
   const [name, setName] = useState("");
   const [senderEmail, setSenderEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [gotcha, setGotcha] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
 
   const handleCopy = async () => {
@@ -30,7 +31,7 @@ export function ContactSection() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    trackEvent("contact_form_submit", { form_location: "contact_section" });
+    if (gotcha) return;
 
     if (FORMSPREE_ENDPOINT) {
       setStatus("sending");
@@ -45,9 +46,11 @@ export function ContactSection() {
             name,
             email: senderEmail,
             message,
+            _gotcha: gotcha,
           }),
         });
         if (!res.ok) throw new Error("Submission failed");
+        trackEvent("contact_form_submit", { form_location: "contact_section", status: "success" });
         setStatus("sent");
         setName("");
         setSenderEmail("");
@@ -57,6 +60,8 @@ export function ContactSection() {
       }
       return;
     }
+
+    trackEvent("contact_form_submit", { form_location: "contact_section", status: "mailto_fallback" });
 
     const subject = encodeURIComponent(
       `Portfolio Inquiry from ${name || "Visitor"}`
@@ -149,6 +154,16 @@ export function ContactSection() {
           </div>
 
           <form className="contact-form" onSubmit={handleSubmit}>
+            <input
+              type="text"
+              name="_gotcha"
+              value={gotcha}
+              onChange={(e) => setGotcha(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              style={{ position: "absolute", left: "-9999px", opacity: 0, pointerEvents: "none" }}
+            />
             <div className="contact-field">
               <label htmlFor="inquiry-name">Your name</label>
               <input

@@ -29,27 +29,17 @@ export function EducationSection() {
 
   const featuredCerts = useMemo(() => {
     const all = CERTIFICATE_CATEGORIES.flatMap((c) => c.items);
-    const preferred = [
-      /wharton/i,
-      /virginia|darden/i,
-      /google digital marketing/i,
-      /meta/i,
-      /google project/i,
-      /google seo/i,
+    const handPickedHrefs = [
+      "/certificates/business-foundations.pdf",
+      "/certificates/business-strategy.pdf",
+      "/certificates/google-digital-marketing-e-commerce.pdf",
+      "/certificates/advertising-with-meta.pdf",
+      "/certificates/google-pm-certifacte.pdf",
+      "/certificates/google-seo-capstone-project.pdf",
     ];
-    const picked: CertificateItem[] = [];
-    for (const pattern of preferred) {
-      const match = all.find(
-        (item) =>
-          (pattern.test(item.issuer) || pattern.test(item.title)) &&
-          !picked.some((p) => p.href === item.href)
-      );
-      if (match) picked.push(match);
-    }
-    for (const item of all) {
-      if (picked.length >= 6) break;
-      if (!picked.some((p) => p.href === item.href)) picked.push(item);
-    }
+    const picked = handPickedHrefs
+      .map((href) => all.find((item) => item.href === href))
+      .filter((item): item is CertificateItem => Boolean(item));
     return picked;
   }, []);
 
@@ -595,9 +585,11 @@ export function EducationSection() {
               <h3>Courses &amp; Certifications.</h3>
             </div>
 
-            <label className="certs-search" aria-label="Search certificates">
+            <label className="certs-search" htmlFor="certs-search-input">
+              <span className="sr-only">Search certificates</span>
               <Search size={15} aria-hidden="true" />
               <input
+                id="certs-search-input"
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
