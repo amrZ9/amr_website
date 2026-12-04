@@ -87,12 +87,37 @@ const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
 export function CrowdScene({ descId }: CrowdSceneProps) {
   const [ready, setReady] = useState(false);
+  const [shouldLoad, setShouldLoad] = useState(false);
   const sceneRef = useRef<HTMLButtonElement>(null);
   const backCanvasRef = useRef<HTMLCanvasElement>(null);
   const frontCanvasRef = useRef<HTMLCanvasElement>(null);
   const heroTimeRef = useRef<number>(-1); // -1 = waiting to enter viewport
   const heroImgsRef = useRef<HTMLImageElement[]>([]);
   const lastValidHeroImgRef = useRef<HTMLImageElement | null>(null);
+
+  // Lazy-load footer frames only when the footer approaches the viewport
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    const conn = (
+      navigator as Navigator & { connection?: { saveData?: boolean } }
+    ).connection;
+    if (conn?.saveData) {
+      setReady(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setShouldLoad(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "300px 0px" }
+    );
+    io.observe(scene);
+    return () => io.disconnect();
+  }, []);
 
   // Trigger Amr's walk-in entrance when footer scrolls into view
   useEffect(() => {
@@ -117,6 +142,7 @@ export function CrowdScene({ descId }: CrowdSceneProps) {
   }, []);
 
   useEffect(() => {
+    if (!shouldLoad) return;
     const scene = sceneRef.current;
     const backCanvas = backCanvasRef.current;
     const frontCanvas = frontCanvasRef.current;
@@ -703,7 +729,7 @@ export function CrowdScene({ descId }: CrowdSceneProps) {
       cancelAnimationFrame(rafId);
       ro.disconnect();
     };
-  }, []);
+  }, [shouldLoad]);
 
   return (
     <>

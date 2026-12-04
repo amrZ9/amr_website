@@ -10,11 +10,18 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/projects",
   },
+  openGraph: {
+    url: "/projects",
+    title: "Projects | Amr Ahmed",
+    description:
+      "Featured ventures, growth case studies, and product builds by Amr Ahmed A.Aziz.",
+  },
 };
 
 export default function ProjectsPage() {
   return (
     <SubPageShell>
+      <h1 className="sr-only">Projects &amp; AI Builds — Amr Ahmed A.Aziz</h1>
       <ProjectsSection />
     </SubPageShell>
   );

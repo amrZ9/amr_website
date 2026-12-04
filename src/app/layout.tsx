@@ -18,9 +18,10 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
+      { url: "/favicon.ico", sizes: "any" },
       { url: "/icon.svg", type: "image/svg+xml" },
     ],
-    shortcut: "/icon.svg",
+    shortcut: "/favicon.ico",
     apple: "/amr-portrait.jpg",
   },
   openGraph: {
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/amr-portrait.jpg",
+        url: "/og-image.jpg",
         width: 1200,
         height: 630,
         alt: `${profile.fullName} — Growth & Marketing Strategist · Founder`,
@@ -43,7 +44,7 @@ export const metadata: Metadata = {
     title: profile.meta.title,
     description: profile.meta.description,
     creator: "@Amr_z9",
-    images: ["/amr-portrait.jpg"],
+    images: ["/og-image.jpg"],
   },
 };
 

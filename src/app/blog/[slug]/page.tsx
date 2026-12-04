@@ -59,12 +59,20 @@ export async function generateMetadata({
       authors: [authorName],
       tags: post.tags,
       url: canonicalUrl,
-      ...(post.coverImage ? { images: [{ url: post.coverImage, alt: post.coverAlt || post.title }] } : {}),
+      images: [
+        {
+          url: post.coverImage || "/og-image.jpg",
+          width: 1200,
+          height: 630,
+          alt: post.coverAlt || post.title,
+        },
+      ],
     },
     twitter: {
-      card: post.coverImage ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title: post.title,
       description: post.description,
+      images: [post.coverImage || "/og-image.jpg"],
     },
   };
 }

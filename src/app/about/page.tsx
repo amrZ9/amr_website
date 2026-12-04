@@ -11,6 +11,12 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/about",
   },
+  openGraph: {
+    url: "/about",
+    title: "About | Amr Ahmed",
+    description:
+      "About Amr Ahmed A.Aziz: founder and growth marketer in Egypt. Built BetyChef and Egy-V, now leading growth at DAZU.",
+  },
 };
 
 export default function AboutPage() {

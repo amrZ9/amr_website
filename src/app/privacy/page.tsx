@@ -9,6 +9,11 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/privacy",
   },
+  openGraph: {
+    url: "/privacy",
+    title: "Privacy | Amr Ahmed",
+    description: "Privacy notice for amrz9.com, the personal website of Amr Ahmed A.Aziz.",
+  },
 };
 
 export default function PrivacyPage() {

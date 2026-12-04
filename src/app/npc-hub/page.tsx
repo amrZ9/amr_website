@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Download, Copy, Check, RotateCcw, ArrowLeft, Users } from "lucide-react";
 import { STREET_NPCS } from "@/data/streetWorld";
 import neighborhoodWorld from "@/data/neighborhoodWorld.json";
@@ -47,6 +48,9 @@ const DEFAULT_HUB: HubState = Object.fromEntries(
 );
 
 export default function NpcHubPage() {
+  if (process.env.NODE_ENV === "production") {
+    notFound();
+  }
   const roster = useMemo(
     () =>
       STREET_NPCS.map((npc, idx) => {

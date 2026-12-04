@@ -11,6 +11,7 @@ export default function CvPage() {
     <>
       <Header />
       <main className="cv-page">
+        <h1 className="sr-only">Curriculum Vitae — Amr Ahmed A.Aziz</h1>
         <style>{`
           .cv-page {
             min-height: 100vh;

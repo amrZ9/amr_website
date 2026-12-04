@@ -15,6 +15,7 @@ export const metadata: Metadata = {
     canonical: "/blog",
   },
   openGraph: {
+    url: "/blog",
     title: `Blog | ${profile.fullName}`,
     description:
       "Opinions, growth strategy notes, and founder lessons from Amr Ahmed A.Aziz.",

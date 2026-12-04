@@ -731,3 +731,23 @@
     display: none;
   }
 }
+
+/* Comfortable mobile tap targets (WCAG 24px+ / Apple 44px guideline) */
+@media (max-width: 768px) {
+  .footer-direct-contact a,
+  .bio-current a,
+  .social-links a,
+  .email-link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    padding-block: 6px;
+  }
+  .footer-socials a {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
