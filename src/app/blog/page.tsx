@@ -6,22 +6,14 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { profile } from "@/data/profile";
 import { formatPostDate, getAllPosts } from "@/lib/blog";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: `Blog | ${profile.fullName}`,
   description:
     "Opinions, growth strategy notes, and founder lessons from Amr Ahmed A.Aziz — on building products, marketing, and shipping ideas.",
-  alternates: {
-    canonical: "/blog",
-  },
-  openGraph: {
-    url: "/blog",
-    title: `Blog | ${profile.fullName}`,
-    description:
-      "Opinions, growth strategy notes, and founder lessons from Amr Ahmed A.Aziz.",
-    type: "website",
-  },
-};
+  path: "/blog",
+});
 
 export default function BlogIndexPage() {
   const posts = getAllPosts();

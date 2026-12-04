@@ -2,21 +2,14 @@ import React from "react";
 import type { Metadata } from "next";
 import { SubPageShell } from "@/components/SubPageShell";
 import { ProjectsSection } from "@/components/ProjectsSection";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Projects | Amr Ahmed",
   description:
     "Featured ventures, growth case studies, and product builds by Amr Ahmed A.Aziz.",
-  alternates: {
-    canonical: "/projects",
-  },
-  openGraph: {
-    url: "/projects",
-    title: "Projects | Amr Ahmed",
-    description:
-      "Featured ventures, growth case studies, and product builds by Amr Ahmed A.Aziz.",
-  },
-};
+  path: "/projects",
+});
 
 export default function ProjectsPage() {
   return (

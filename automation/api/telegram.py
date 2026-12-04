@@ -2,6 +2,7 @@
 
 import base64
 import datetime
+import hmac
 import json
 import os
 import re
@@ -18,6 +19,7 @@ from lib.prompts import (
 
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_ALLOWED_CHAT_ID = os.environ.get("TELEGRAM_ALLOWED_CHAT_ID", "")
+TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
 NOTION_TOKEN = os.environ.get("NOTION_TOKEN", "")
@@ -289,6 +291,15 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps({"ok": True, "service": "amrz9-blog-automation"}).encode())
 
     def do_POST(self):
+        if TELEGRAM_WEBHOOK_SECRET:
+            provided = self.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+            if not hmac.compare_digest(provided, TELEGRAM_WEBHOOK_SECRET):
+                self.send_response(403)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b'{"ok":false,"error":"forbidden"}')
+                return
+
         length = int(self.headers.get("Content-Length", "0"))
         update = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
 
@@ -296,7 +307,7 @@ class handler(BaseHTTPRequestHandler):
             if "callback_query" in update:
                 cb = update["callback_query"]
                 chat_id = cb["message"]["chat"]["id"]
-                if TELEGRAM_ALLOWED_CHAT_ID and str(chat_id) != str(TELEGRAM_ALLOWED_CHAT_ID):
+                if not TELEGRAM_ALLOWED_CHAT_ID or str(chat_id) != str(TELEGRAM_ALLOWED_CHAT_ID):
                     return self._ok()
 
                 data = cb.get("data", "")
@@ -330,7 +341,7 @@ class handler(BaseHTTPRequestHandler):
             elif "message" in update:
                 msg = update["message"]
                 chat_id = msg["chat"]["id"]
-                if TELEGRAM_ALLOWED_CHAT_ID and str(chat_id) != str(TELEGRAM_ALLOWED_CHAT_ID):
+                if not TELEGRAM_ALLOWED_CHAT_ID or str(chat_id) != str(TELEGRAM_ALLOWED_CHAT_ID):
                     return self._ok()
 
                 voice = msg.get("voice")

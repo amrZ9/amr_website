@@ -13,16 +13,19 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: profile.meta.title,
   description: profile.meta.description,
-  alternates: {
-    canonical: "/",
-  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
       { url: "/icon.svg", type: "image/svg+xml" },
     ],
     shortcut: "/favicon.ico",
-    apple: "/amr-portrait.jpg",
+    apple: "/apple-touch-icon.png",
+  },
+  alternates: {
+    canonical: "/",
+    types: {
+      "application/rss+xml": `${SITE_URL}/rss.xml`,
+    },
   },
   openGraph: {
     title: profile.meta.title,
@@ -120,6 +123,11 @@ export default function RootLayout({
     >
       <head>
         <meta name="color-scheme" content="dark light" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(sessionStorage.getItem("amrz9_preloader_seen")==="1"){document.documentElement.dataset.preloaderSeen="1";}}catch(e){}`,
+          }}
+        />
       </head>
       <body>
         <script

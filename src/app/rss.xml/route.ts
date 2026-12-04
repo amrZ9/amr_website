@@ -33,7 +33,7 @@ export async function GET() {
   <channel>
     <title>${escapeXml(profile.fullName)} — Blog</title>
     <link>${SITE_URL}/blog</link>
-    <description>${escapeXml(profile.meta.description)}</description>
+    <description>Opinions, growth strategy notes, and founder lessons from Amr Ahmed A.Aziz — on building products, marketing, and shipping ideas.</description>
     <language>en-us</language>
     <atom:link href="${SITE_URL}/rss.xml" rel="self" type="application/rss+xml" />
 ${items}

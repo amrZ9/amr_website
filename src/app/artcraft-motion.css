@@ -751,3 +751,8 @@
     justify-content: center;
   }
 }
+
+/* Prevent preloader flash on subsequent page loads before React hydrates */
+html[data-preloader-seen="1"] .ac-preloader {
+  display: none !important;
+}

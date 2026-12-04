@@ -1,8 +1,14 @@
 import React from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+
+export const metadata: Metadata = {
+  title: "Page Not Found | Amr Ahmed",
+  description: "The page you are looking for could not be found on amrz9.com.",
+};
 
 export default function NotFound() {
   return (
