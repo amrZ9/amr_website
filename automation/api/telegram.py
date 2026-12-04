@@ -291,14 +291,13 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps({"ok": True, "service": "amrz9-blog-automation"}).encode())
 
     def do_POST(self):
-        if TELEGRAM_WEBHOOK_SECRET:
-            provided = self.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
-            if not hmac.compare_digest(provided, TELEGRAM_WEBHOOK_SECRET):
-                self.send_response(403)
-                self.send_header("Content-Type", "application/json")
-                self.end_headers()
-                self.wfile.write(b'{"ok":false,"error":"forbidden"}')
-                return
+        provided = self.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+        if not TELEGRAM_WEBHOOK_SECRET or not hmac.compare_digest(provided, TELEGRAM_WEBHOOK_SECRET):
+            self.send_response(403)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"ok":false,"error":"forbidden"}')
+            return
 
         length = int(self.headers.get("Content-Length", "0"))
         update = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
@@ -318,7 +317,8 @@ class handler(BaseHTTPRequestHandler):
                     page, body_md = notion_read_page(page_id)
                     props = page["properties"]
                     title = "".join(t["plain_text"] for t in props["Title"]["title"])
-                    slug = "".join(t["plain_text"] for t in props["Slug"]["rich_text"]) or "post"
+                    raw_slug = "".join(t["plain_text"] for t in props["Slug"]["rich_text"]) or "post"
+                    slug = re.sub(r"[^a-z0-9-]", "", raw_slug.lower().strip()) or "post"
                     meta_str = "".join(t["plain_text"] for t in props["Meta JSON"]["rich_text"])
                     meta = json.loads(meta_str) if meta_str else {}
 

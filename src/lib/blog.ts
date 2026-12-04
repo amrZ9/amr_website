@@ -189,10 +189,15 @@ function renderInline(text: string): string {
     /!\[([^\]]*)\]\(([^)]+)\)/g,
     '<img src="$2" alt="$1" class="blog-inline-image" loading="lazy" />'
   );
-  // Links: [label](url)
+  // Links: [label](url) — allow only safe schemes
   out = out.replace(
     /\[([^\]]+)\]\(([^)]+)\)/g,
-    '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+    (_, label: string, url: string) => {
+      const trimmed = url.trim();
+      const safe = /^(https?:\/\/|mailto:|\/|#)/i.test(trimmed);
+      if (!safe) return label;
+      return `<a href="${trimmed}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    }
   );
   // Bold: **text**
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");

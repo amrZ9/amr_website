@@ -105,7 +105,7 @@ export function PortfolioShell({ children }: { children: React.ReactNode }) {
     let scrollRaf = 0;
     const kineticHeadings = Array.from(
       root.querySelectorAll<HTMLElement>(
-        ".bio-introduction h2, .skills-heading h2, .projects-header h2, .experience-heading h2, .contact-opening h2"
+        ".bio-introduction h1, .skills-heading h2, .projects-header h2, .experience-heading h2, .contact-opening h2"
       )
     );
 

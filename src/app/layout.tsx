@@ -125,7 +125,7 @@ export default function RootLayout({
         <meta name="color-scheme" content="dark light" />
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(sessionStorage.getItem("amrz9_preloader_seen")==="1"){document.documentElement.dataset.preloaderSeen="1";}}catch(e){}`,
+            __html: `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}if(sessionStorage.getItem("amrz9_preloader_seen")==="1"){document.documentElement.dataset.preloaderSeen="1";}}catch(e){}`,
           }}
         />
       </head>
