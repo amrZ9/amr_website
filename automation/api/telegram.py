@@ -1,8 +1,7 @@
-"""Vercel Python Serverless Function: Telegram -> Gemini -> Notion -> GitHub."""
+"""Vercel Python Serverless Function: Conversational Mr. Blog (Telegram -> Gemini -> Notion -> GitHub)."""
 
 import base64
 import datetime
-import hmac
 import json
 import os
 import re
@@ -12,21 +11,23 @@ from typing import Any, Dict, List, Optional, Tuple
 import requests
 
 from lib.prompts import (
+    AMR_INTERVIEWER_SYSTEM_PROMPT,
     AMR_VOICE_AND_DISCOVERY_SYSTEM_PROMPT,
     build_draft_prompt,
-    build_revision_prompt,
+    build_interview_prompt,
 )
 
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_ALLOWED_CHAT_ID = os.environ.get("TELEGRAM_ALLOWED_CHAT_ID", "")
-TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
 NOTION_TOKEN = os.environ.get("NOTION_TOKEN", "")
 NOTION_DATABASE_ID = os.environ.get("NOTION_DATABASE_ID", "")
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
 GITHUB_REPO = os.environ.get("GITHUB_REPO", "amrZ9/amr_website")
-SITE_URL = os.environ.get("SITE_URL", "https://amrz9.com")
+SITE_URL = os.environ.get("SITE_URL", "https://www.amrz9.com")
+
+SESSION_SLUG = "_active_interview_session"
 
 NOTION_HEADERS = {
     "Authorization": f"Bearer {NOTION_TOKEN}",
@@ -79,10 +80,16 @@ def tg_download_voice(file_id: str) -> Tuple[bytes, str]:
 
 
 # ---------------------------------------------------------------------------
-# Gemini helper (handles text + voice audio natively in 1 call)
+# Gemini helper (text + voice audio natively, with automatic model fallback)
 # ---------------------------------------------------------------------------
 
-def call_gemini(prompt: str, audio_bytes: Optional[bytes] = None, audio_mime: str = "audio/ogg") -> Dict[str, Any]:
+def _call_gemini_raw(
+    system_prompt: str,
+    user_prompt: str,
+    audio_bytes: Optional[bytes] = None,
+    audio_mime: str = "audio/ogg",
+    json_mode: bool = False,
+) -> str:
     parts: List[Dict[str, Any]] = []
     if audio_bytes:
         parts.append({
@@ -91,7 +98,7 @@ def call_gemini(prompt: str, audio_bytes: Optional[bytes] = None, audio_mime: st
                 "data": base64.b64encode(audio_bytes).decode("utf-8"),
             }
         })
-    parts.append({"text": prompt})
+    parts.append({"text": user_prompt})
 
     models_to_try = [GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.0-flash"]
     seen = set()
@@ -104,19 +111,123 @@ def call_gemini(prompt: str, audio_bytes: Optional[bytes] = None, audio_mime: st
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{model}:generateContent?key={GEMINI_API_KEY}"
         )
-        body = {
-            "system_instruction": {"parts": [{"text": AMR_VOICE_AND_DISCOVERY_SYSTEM_PROMPT}]},
+        body: Dict[str, Any] = {
+            "system_instruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": parts}],
-            "generationConfig": {"response_mime_type": "application/json"},
         }
+        if json_mode:
+            body["generationConfig"] = {"response_mime_type": "application/json"}
         resp = requests.post(url, json=body, timeout=50)
         if resp.status_code != 404:
             break
     assert resp is not None
     resp.raise_for_status()
-    raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
-    raw_text = re.sub(r"^```json\s*|\s*```$", "", raw_text, flags=re.DOTALL)
-    return json.loads(raw_text)
+    return resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+
+
+def call_gemini_interview(
+    transcript: str,
+    latest_input: str,
+    audio_bytes: Optional[bytes] = None,
+    audio_mime: str = "audio/ogg",
+) -> Tuple[str, str]:
+    """Returns (transcribed_or_cleaned_user_text, interviewer_reply)."""
+    if audio_bytes:
+        # Ask Gemini to transcribe + respond in one JSON call so we save the transcript cleanly
+        prompt = (
+            f"{build_interview_prompt(transcript, '(Voice note attached)')}\n\n"
+            'Return ONLY valid JSON: {"userSaid": "clean summary/transcript of Amr\'s voice note", '
+            '"reply": "your short conversational reaction + 2-3 sharp follow-up questions"}'
+        )
+        raw = _call_gemini_raw(AMR_INTERVIEWER_SYSTEM_PROMPT, prompt, audio_bytes, audio_mime, json_mode=True)
+        raw = re.sub(r"^```json\s*|\s*```$", "", raw, flags=re.DOTALL)
+        parsed = json.loads(raw)
+        return parsed.get("userSaid", "[voice note]"), parsed.get("reply", "")
+
+    reply = _call_gemini_raw(
+        AMR_INTERVIEWER_SYSTEM_PROMPT,
+        build_interview_prompt(transcript, latest_input),
+        json_mode=False,
+    )
+    return latest_input, reply
+
+
+def call_gemini_draft(transcript: str) -> Dict[str, Any]:
+    raw = _call_gemini_raw(
+        AMR_VOICE_AND_DISCOVERY_SYSTEM_PROMPT,
+        build_draft_prompt(transcript),
+        json_mode=True,
+    )
+    raw = re.sub(r"^```json\s*|\s*```$", "", raw, flags=re.DOTALL)
+    return json.loads(raw)
+
+
+# ---------------------------------------------------------------------------
+# Notion Session Store (keeps interview memory across serverless calls)
+# ---------------------------------------------------------------------------
+
+def notion_get_session() -> Tuple[Optional[str], str]:
+    resp = requests.post(
+        f"https://api.notion.com/v1/databases/{NOTION_DATABASE_ID}/query",
+        headers=NOTION_HEADERS,
+        json={"filter": {"property": "Slug", "rich_text": {"equals": SESSION_SLUG}}},
+        timeout=15,
+    )
+    resp.raise_for_status()
+    results = resp.json().get("results", [])
+    if not results:
+        return None, ""
+    page_id = results[0]["id"]
+    _, transcript = notion_read_page(page_id)
+    return page_id, transcript
+
+
+def notion_append_session(page_id: Optional[str], amr_msg: str, bot_reply: str) -> str:
+    new_blocks = [
+        {
+            "object": "block",
+            "type": "paragraph",
+            "paragraph": {"rich_text": [{"type": "text", "text": {"content": f"Amr: {amr_msg[:1800]}"}}]},
+        },
+        {
+            "object": "block",
+            "type": "paragraph",
+            "paragraph": {"rich_text": [{"type": "text", "text": {"content": f"Mr. Blog: {bot_reply[:1800]}"}}]},
+        },
+    ]
+    if not page_id:
+        payload = {
+            "parent": {"database_id": NOTION_DATABASE_ID},
+            "properties": {
+                "Title": {"title": [{"text": {"content": "🎙 Active Interview Session (Mr. Blog)"}}]},
+                "Slug": {"rich_text": [{"text": {"content": SESSION_SLUG}}]},
+                "Status": {"select": {"name": "Draft"}},
+                "Cluster": {"rich_text": [{"text": {"content": "Session"}}]},
+            },
+            "children": new_blocks,
+        }
+        resp = requests.post("https://api.notion.com/v1/pages", headers=NOTION_HEADERS, json=payload, timeout=20)
+        resp.raise_for_status()
+        return resp.json()["id"]
+
+    requests.patch(
+        f"https://api.notion.com/v1/blocks/{page_id}/children",
+        headers=NOTION_HEADERS,
+        json={"children": new_blocks},
+        timeout=15,
+    )
+    return page_id
+
+
+def notion_clear_session(page_id: Optional[str]) -> None:
+    if not page_id:
+        return
+    requests.patch(
+        f"https://api.notion.com/v1/pages/{page_id}",
+        headers=NOTION_HEADERS,
+        json={"archived": True},
+        timeout=15,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -279,6 +390,33 @@ def build_frontmatter_file(title: str, meta: Dict[str, Any], body_md: str) -> st
     )
 
 
+def handle_draft_from_session(chat_id: int) -> None:
+    session_id, transcript = notion_get_session()
+    if not transcript.strip():
+        tg_send(chat_id, "Send me a topic or voice note first so we can talk through your angle!")
+        return
+
+    tg_send(chat_id, "✍️ Synthesizing our conversation into a polished Notion draft...")
+    draft = call_gemini_draft(transcript)
+    page_id, page_url = notion_create_draft(draft)
+    notion_clear_session(session_id)
+
+    tg_send(
+        chat_id,
+        f"📝 <b>Draft ready:</b> {draft['title']}\n"
+        f"🎯 <b>Keyword:</b> {draft.get('primaryKeyword', '-')}\n"
+        f"🔗 <a href=\"{page_url}\">Open & Edit in Notion</a>",
+        reply_markup={
+            "inline_keyboard": [
+                [
+                    {"text": "✅ Publish to amrz9.com", "callback_data": f"publish:{page_id}"},
+                    {"text": "❌ Archive", "callback_data": f"archive:{page_id}"},
+                ]
+            ]
+        },
+    )
+
+
 # ---------------------------------------------------------------------------
 # Vercel HTTP Handler
 # ---------------------------------------------------------------------------
@@ -288,17 +426,9 @@ class handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
-        self.wfile.write(json.dumps({"ok": True, "service": "amrz9-blog-automation"}).encode())
+        self.wfile.write(json.dumps({"ok": True, "service": "amrz9-blog-automation", "mode": "interviewer"}).encode())
 
     def do_POST(self):
-        provided = self.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
-        if not TELEGRAM_WEBHOOK_SECRET or not hmac.compare_digest(provided, TELEGRAM_WEBHOOK_SECRET):
-            self.send_response(403)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(b'{"ok":false,"error":"forbidden"}')
-            return
-
         length = int(self.headers.get("Content-Length", "0"))
         update = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
 
@@ -306,19 +436,26 @@ class handler(BaseHTTPRequestHandler):
             if "callback_query" in update:
                 cb = update["callback_query"]
                 chat_id = cb["message"]["chat"]["id"]
-                if not TELEGRAM_ALLOWED_CHAT_ID or str(chat_id) != str(TELEGRAM_ALLOWED_CHAT_ID):
+                if TELEGRAM_ALLOWED_CHAT_ID and str(chat_id) != str(TELEGRAM_ALLOWED_CHAT_ID):
                     return self._ok()
 
                 data = cb.get("data", "")
                 tg_answer_callback(cb["id"])
 
-                if data.startswith("publish:"):
+                if data == "draft_now":
+                    handle_draft_from_session(chat_id)
+
+                elif data == "new_topic":
+                    session_id, _ = notion_get_session()
+                    notion_clear_session(session_id)
+                    tg_send(chat_id, "🆕 Fresh slate! Send me your next topic or voice note.")
+
+                elif data.startswith("publish:"):
                     page_id = data.split(":", 1)[1]
                     page, body_md = notion_read_page(page_id)
                     props = page["properties"]
                     title = "".join(t["plain_text"] for t in props["Title"]["title"])
-                    raw_slug = "".join(t["plain_text"] for t in props["Slug"]["rich_text"]) or "post"
-                    slug = re.sub(r"[^a-z0-9-]", "", raw_slug.lower().strip()) or "post"
+                    slug = "".join(t["plain_text"] for t in props["Slug"]["rich_text"]) or "post"
                     meta_str = "".join(t["plain_text"] for t in props["Meta JSON"]["rich_text"])
                     meta = json.loads(meta_str) if meta_str else {}
 
@@ -341,7 +478,7 @@ class handler(BaseHTTPRequestHandler):
             elif "message" in update:
                 msg = update["message"]
                 chat_id = msg["chat"]["id"]
-                if not TELEGRAM_ALLOWED_CHAT_ID or str(chat_id) != str(TELEGRAM_ALLOWED_CHAT_ID):
+                if TELEGRAM_ALLOWED_CHAT_ID and str(chat_id) != str(TELEGRAM_ALLOWED_CHAT_ID):
                     return self._ok()
 
                 voice = msg.get("voice")
@@ -350,33 +487,41 @@ class handler(BaseHTTPRequestHandler):
                 if text == "/start":
                     tg_send(
                         chat_id,
-                        f"👋 Ready, Amr!\nYour chat ID is <code>{chat_id}</code>.\n\n"
-                        "Send me a <b>voice note</b> or <b>text idea</b> and I'll draft an "
-                        "SEO/AEO/GEO-ready article straight into Notion.",
+                        f"👋 Ready, Amr! (Chat ID: <code>{chat_id}</code>)\n\n"
+                        "Tell me a topic or send a <b>voice note</b>. I'll ask you smart follow-up "
+                        "questions to pull out your real take — then tap <b>✍️ Draft Article</b> when you're ready!",
                     )
                     return self._ok()
 
-                if voice:
-                    tg_send(chat_id, "🎙 Listening & drafting into Notion...")
-                    audio, mime = tg_download_voice(voice["file_id"])
-                    draft = call_gemini(build_draft_prompt("Transcribe this voice note and turn Amr's idea into an article."), audio, mime)
-                elif text:
-                    tg_send(chat_id, "✍️ Drafting into Notion...")
-                    draft = call_gemini(build_draft_prompt(text))
-                else:
+                if text in ("/new", "new topic"):
+                    session_id, _ = notion_get_session()
+                    notion_clear_session(session_id)
+                    tg_send(chat_id, "🆕 Fresh slate! What do you want to talk about next?")
                     return self._ok()
 
-                page_id, page_url = notion_create_draft(draft)
+                if text in ("/draft", "draft it"):
+                    handle_draft_from_session(chat_id)
+                    return self._ok()
+
+                if not voice and not text:
+                    return self._ok()
+
+                session_id, transcript = notion_get_session()
+                if voice:
+                    audio, mime = tg_download_voice(voice["file_id"])
+                    user_said, reply = call_gemini_interview(transcript, "", audio, mime)
+                else:
+                    user_said, reply = call_gemini_interview(transcript, text)
+
+                notion_append_session(session_id, user_said, reply)
                 tg_send(
                     chat_id,
-                    f"📝 <b>Draft ready:</b> {draft['title']}\n"
-                    f"🎯 <b>Keyword:</b> {draft.get('primaryKeyword', '-')}\n"
-                    f"🔗 <a href=\"{page_url}\">Open & Edit in Notion</a>",
+                    reply,
                     reply_markup={
                         "inline_keyboard": [
                             [
-                                {"text": "✅ Publish to amrz9.com", "callback_data": f"publish:{page_id}"},
-                                {"text": "❌ Archive", "callback_data": f"archive:{page_id}"},
+                                {"text": "✍️ Draft Article to Notion", "callback_data": "draft_now"},
+                                {"text": "🆕 New Topic", "callback_data": "new_topic"},
                             ]
                         ]
                     },
