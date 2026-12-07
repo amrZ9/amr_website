@@ -94,8 +94,12 @@ def _pick_gemini_model(headers: Dict[str, str]) -> str:
         if "generateContent" in m.get("supportedGenerationMethods", [])
         and "gemini" in m.get("name", "").lower()
     ]
-    # Prefer newest flash models first, then any gemini model
-    flash = [c for c in candidates if "flash" in c.lower() and "lite" not in c.lower()]
+    # Prefer standard text/multimodal flash models (exclude tts, image, audio, embedding, live)
+    excluded = ("tts", "image", "audio", "embedding", "live", "vision", "lite")
+    flash = [
+        c for c in candidates
+        if "flash" in c.lower() and not any(bad in c.lower() for bad in excluded)
+    ]
     if flash:
         return flash[-1]
     if candidates:
