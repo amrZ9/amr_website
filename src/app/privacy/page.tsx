@@ -5,7 +5,7 @@ import { profile } from "@/data/profile";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Privacy | Amr Ahmed",
+  title: "Privacy | Amr Ahmed A.Aziz",
   description: "Privacy notice for amrz9.com, the personal website of Amr Ahmed A.Aziz.",
   path: "/privacy",
 });

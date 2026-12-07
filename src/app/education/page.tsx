@@ -5,7 +5,7 @@ import { EducationSection } from "@/components/EducationSection";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Education | Amr Ahmed",
+  title: "Education | Amr Ahmed A.Aziz",
   description:
     "Academic background of Amr Ahmed A.Aziz — MBA in Marketing from AASTMT and Bachelor of Business Administration from Helwan University.",
   path: "/education",

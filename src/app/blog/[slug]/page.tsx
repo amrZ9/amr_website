@@ -7,11 +7,13 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { profile } from "@/data/profile";
 import {
+  extractToc,
   formatPostDate,
   getAllPosts,
   getPostBySlug,
   getRelatedPosts,
   markdownToHtml,
+  taxonomySlug,
 } from "@/lib/blog";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.amrz9.com";
@@ -41,6 +43,7 @@ export async function generateMetadata({
     ])
   );
   const canonicalUrl = `${SITE_URL}/blog/${post.slug}`;
+  const ogImage = post.coverImage || `/blog/${post.slug}/og.png`;
 
   return {
     title: `${post.title} | ${profile.fullName}`,
@@ -61,7 +64,7 @@ export async function generateMetadata({
       url: canonicalUrl,
       images: [
         {
-          url: post.coverImage || "/og-image.jpg",
+          url: ogImage,
           width: 1200,
           height: 630,
           alt: post.coverAlt || post.title,
@@ -72,7 +75,8 @@ export async function generateMetadata({
       card: "summary_large_image",
       title: post.title,
       description: post.description,
-      images: [post.coverImage || "/og-image.jpg"],
+      creator: "@Amr_z9",
+      images: [ogImage],
     },
   };
 }
@@ -87,6 +91,9 @@ export default async function BlogPostPage({
   if (!post) notFound();
 
   const htmlContent = markdownToHtml(post.content);
+  const toc = extractToc(post.content);
+  const showToc = toc.filter((item) => item.level === 2).length >= 3;
+  const wasUpdated = Boolean(post.updatedAt && post.updatedAt > post.date);
   const related = getRelatedPosts(post.slug, post.tags, 2);
 
   const authorName = post.author || profile.fullName;
@@ -98,26 +105,52 @@ export default async function BlogPostPage({
     ])
   );
 
+  const postUrl = `${SITE_URL}/blog/${post.slug}`;
+  const imageUrl = post.coverImage
+    ? new URL(post.coverImage, SITE_URL).toString()
+    : `${postUrl}/og.png`;
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": post.schemaType || "BlogPosting",
     headline: post.title,
     description: post.description,
+    image: [imageUrl],
     datePublished: post.date,
     dateModified: post.updatedAt || post.date,
     keywords: allKeywords.join(", "),
+    wordCount: post.wordCount,
+    inLanguage: "en",
     ...(post.cluster ? { articleSection: post.cluster } : {}),
-    url: `${SITE_URL}/blog/${post.slug}`,
+    url: postUrl,
+    mainEntityOfPage: { "@type": "WebPage", "@id": postUrl },
     author: {
       "@type": "Person",
+      "@id": `${SITE_URL}/#person`,
       name: authorName,
-      url: SITE_URL,
+      url: `${SITE_URL}/about`,
     },
     publisher: {
       "@type": "Person",
+      "@id": `${SITE_URL}/#person`,
       name: profile.fullName,
+      url: SITE_URL,
     },
+    isPartOf: { "@id": `${SITE_URL}/#website` },
   };
+
+  const breadcrumbLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+      { "@type": "ListItem", position: 2, name: "Blog", item: `${SITE_URL}/blog` },
+      { "@type": "ListItem", position: 3, name: post.title, item: postUrl },
+    ],
+  };
+
+  // Escape "<" so frontmatter text can never close the <script> tag.
+  const safeJson = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u003c");
 
   return (
     <>
@@ -126,7 +159,11 @@ export default async function BlogPostPage({
         <article className="blog-article-wrap">
           <script
             type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+            dangerouslySetInnerHTML={{ __html: safeJson(jsonLd) }}
+          />
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: safeJson(breadcrumbLd) }}
           />
 
           <Link href="/blog" className="blog-back-link">
@@ -135,12 +172,27 @@ export default async function BlogPostPage({
           </Link>
 
           <header className="blog-article-header">
+            {post.cluster && (
+              <Link href={`/blog/topic/${taxonomySlug(post.cluster)}`} className="blog-eyebrow blog-eyebrow-link">
+                / {post.cluster}
+              </Link>
+            )}
             <div className="blog-article-meta">
               <time dateTime={post.date}>{formatPostDate(post.date)}</time>
+              {wasUpdated && (
+                <>
+                  <span>·</span>
+                  <span>
+                    Updated <time dateTime={post.updatedAt}>{formatPostDate(post.updatedAt!)}</time>
+                  </span>
+                </>
+              )}
               <span>·</span>
               <span>{post.readingTime}</span>
               <span>·</span>
-              <span>By {profile.fullName}</span>
+              <span>
+                By <Link href="/about" rel="author">{authorName}</Link>
+              </span>
             </div>
 
             <h1>{post.title}</h1>
@@ -152,9 +204,9 @@ export default async function BlogPostPage({
             {post.tags.length > 0 && (
               <div className="blog-tags">
                 {post.tags.map((tag) => (
-                  <span key={tag} className="blog-tag">
+                  <Link key={tag} href={`/blog/tag/${taxonomySlug(tag)}`} className="blog-tag">
                     {tag}
-                  </span>
+                  </Link>
                 ))}
               </div>
             )}
@@ -166,23 +218,56 @@ export default async function BlogPostPage({
             </figure>
           )}
 
+          {showToc && (
+            <nav className="blog-toc" aria-label="Table of contents">
+              <details open>
+                <summary>On this page</summary>
+                <ol>
+                  {toc.map((item) => (
+                    <li key={item.id} className={item.level === 3 ? "blog-toc-sub" : undefined}>
+                      <a href={`#${item.id}`}>{item.text}</a>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            </nav>
+          )}
+
           <div
             className="blog-prose"
             dangerouslySetInnerHTML={{ __html: htmlContent }}
           />
 
-          <aside className="blog-author-box">
+          <aside className="blog-author-box" aria-label="About the author">
+            <img
+              src={profile.portraitImage}
+              alt={profile.portraitAlt}
+              width={72}
+              height={72}
+              loading="lazy"
+              className="blog-author-photo"
+            />
             <div>
-              <strong>{profile.fullName}</strong>
+              <strong>
+                <Link href="/about" rel="author">{authorName}</Link>
+              </strong>
               <p>
-                Growth &amp; Marketing Strategist · Founder. Sharing honest
-                lessons on growth, product, and building from zero.
+                Growth &amp; Marketing Strategist · Founder of BetyChef and Egy-V, MBA in
+                Marketing. Sharing honest lessons on growth, product, and building from zero.
               </p>
+              <div className="blog-author-links">
+                <Link href="/about" className="text-link">
+                  <span>About Amr</span>
+                </Link>
+                <a href="https://www.linkedin.com/in/amr-z9/" className="text-link" target="_blank" rel="noopener noreferrer me">
+                  <span>LinkedIn</span>
+                </a>
+                <Link href="/#contact" className="text-link">
+                  <span>Get in touch</span>
+                  <ArrowUpRight size={16} aria-hidden="true" />
+                </Link>
+              </div>
             </div>
-            <Link href="/#contact" className="text-link">
-              <span>Get in touch</span>
-              <ArrowUpRight size={16} aria-hidden="true" />
-            </Link>
           </aside>
 
           {related.length > 0 && (

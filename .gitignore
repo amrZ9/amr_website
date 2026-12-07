@@ -28,3 +28,7 @@ next-env.d.ts
 
 # reference static snapshot
 /_reference_static/
+
+# Python
+__pycache__/
+*.pyc

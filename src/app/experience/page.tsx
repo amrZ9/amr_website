@@ -5,7 +5,7 @@ import { ExperienceSection } from "@/components/ExperienceSection";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Experience | Amr Ahmed",
+  title: "Experience | Amr Ahmed A.Aziz",
   description:
     "Career roadmap and leadership experience of Amr Ahmed A.Aziz across DAZU, BetyChef, Egy-V, and more.",
   path: "/experience",

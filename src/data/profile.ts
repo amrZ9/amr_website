@@ -156,7 +156,7 @@ export const profile: ProfileData = {
   heroTitleLines: ["GROWTH", "STRATEGIST"],
   heroYear: "©2026",
   heroFocusTag: "/GROWTH · PRODUCT · FOUNDER",
-  portraitImage: "/amr-portrait.jpg",
+  portraitImage: "/amr-portrait.webp",
   portraitAlt: "Black and white studio portrait of Amr Ahmed A.Aziz",
   currentRole: {
     label: "Currently at",

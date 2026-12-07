@@ -215,7 +215,7 @@ export function AboutPageContent() {
               onMouseLeave={handlePortraitLeave}
             >
               <img
-                src="/amr-portrait.jpg"
+                src="/amr-portrait.webp"
                 alt="Portrait of Amr Ahmed A. Aziz"
                 width={1280}
                 height={1280}

@@ -2,6 +2,7 @@
 title: "Why I Started Writing My Opinions Out Loud"
 description: "Notes on growth, building products from zero, and why owning your own platform matters more than chasing social media algorithms."
 date: "2026-11-28"
+cluster: "Founder & Career"
 tags: ["Growth", "Founder Notes", "Strategy"]
 keywords: ["growth strategy", "founder mindset", "personal brand", "product building", "Amr Ahmed"]
 published: true

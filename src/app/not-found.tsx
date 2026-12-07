@@ -6,7 +6,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 
 export const metadata: Metadata = {
-  title: "Page Not Found | Amr Ahmed",
+  title: "Page Not Found | Amr Ahmed A.Aziz",
   description: "The page you are looking for could not be found on amrz9.com.",
 };
 

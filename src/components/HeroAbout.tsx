@@ -332,7 +332,7 @@ export function HeroAbout() {
         <div className="hero-heading-composition">
           <div
             ref={titleRef}
-            role="presentation"
+            role="img"
             className="hero-title hero-display-title"
             aria-label={`${line1} ${line2}`}
           >
@@ -419,6 +419,10 @@ export function HeroAbout() {
           <h1>
             Hi, I&apos;m
             <br /> {profile.shortName}.
+            <span className="sr-only">
+              {" "}
+              {profile.fullName}, {profile.rolePrimary}
+            </span>
           </h1>
           <p className="bio-role">
             {profile.rolePrimary} <span>{profile.roleSecondary}</span>

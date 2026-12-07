@@ -1,0 +1,375 @@
+"""Mr. Blog's brain: interview turns, the research → write → edit pipeline,
+revisions, and publishing a Notion draft to the site."""
+
+import hashlib
+import re
+from typing import Any, Dict, List, Optional, Tuple
+
+import requests
+
+from lib import config, content, gemini, github, llm, notion, prompts, seo_tools
+from lib.tg import Deadline
+
+
+# ---------------------------------------------------------------------------
+# Interview
+# ---------------------------------------------------------------------------
+
+def count_exchanges(transcript: str) -> int:
+    return len(re.findall(r"^\*\*Amr:\*\*", transcript, flags=re.MULTILINE))
+
+
+def interview_turn(
+    transcript: str, text: str, deadline: Deadline, audio: Optional[Tuple[bytes, str]] = None
+) -> Tuple[str, str]:
+    """Returns (what Amr said, Mr. Blog's reply)."""
+    posts = github.existing_posts(limit=25)
+    exchanges = count_exchanges(transcript)
+    if audio:
+        data = gemini.generate_json(
+            prompts.INTERVIEWER_SYSTEM,
+            prompts.voice_interview_prompt(transcript, posts, exchanges),
+            deadline,
+            media=audio,
+            max_seconds=60,
+        )
+        return str(data.get("userSaid") or "[voice note]"), str(data.get("reply") or "")
+    result = llm.generate(
+        prompts.INTERVIEWER_SYSTEM,
+        prompts.interview_prompt(transcript, text, posts, exchanges),
+        deadline,
+        max_seconds=45,
+    )
+    return text, result["text"]
+
+
+# ---------------------------------------------------------------------------
+# Drafting pipeline: research → write → automated checks → editor pass
+# ---------------------------------------------------------------------------
+
+def _clean_draft(draft: Dict[str, Any]) -> Dict[str, Any]:
+    title = content.one_line(draft.get("title")) or "Untitled draft"
+    draft["title"] = title
+    draft["slug"] = content.slugify(draft.get("slug") or "", fallback=content.slugify(title))
+    draft["description"] = content.one_line(draft.get("description"))
+    draft["primaryKeyword"] = content.one_line(draft.get("primaryKeyword"))
+    draft["secondaryKeywords"] = content.string_list(draft.get("secondaryKeywords"), limit=6)
+    draft["tags"] = content.string_list(draft.get("tags"), limit=5)
+    draft["titleOptions"] = [
+        t for t in content.string_list(draft.get("titleOptions"), limit=3) if t.lower() != title.lower()
+    ][:2]
+    body = str(draft.get("bodyMarkdown") or "").strip()
+    # The page title is the H1; demote any H1 the model added.
+    draft["bodyMarkdown"] = re.sub(r"^#\s+", "## ", body, flags=re.MULTILINE)
+    return draft
+
+
+def _failed_checks(draft: Dict[str, Any]) -> List[str]:
+    report = content.seo_report(draft["title"], draft, draft["bodyMarkdown"])
+    return [item["label"] for item in report if not item["ok"]]
+
+
+def seo_score(draft: Dict[str, Any]) -> float:
+    report = content.seo_report(draft["title"], draft, draft["bodyMarkdown"])
+    return round(sum(1 for item in report if item["ok"]) / len(report), 2) if report else 0.0
+
+
+def research_keywords(transcript: str, deadline: Deadline) -> List[str]:
+    """Real search queries around the topic, from Google Autocomplete (free, no key)."""
+    try:
+        seeds = llm.generate_json(
+            prompts.KEYWORD_SEEDS_SYSTEM, prompts.keyword_seeds_prompt(transcript), deadline, max_seconds=25
+        ).get("seeds")
+    except llm.LLMError as exc:
+        print(f"[keywords] skipped: {exc}")
+        return []
+    return seo_tools.keyword_ideas(content.string_list(seeds, limit=3), deadline)
+
+
+def run_draft_pipeline(transcript: str, deadline: Deadline, progress) -> Dict[str, Any]:
+    posts = github.existing_posts()
+
+    keywords: List[str] = []
+    if deadline.remaining() > 220:
+        progress("🔑 Finding what people actually search for...")
+        keywords = research_keywords(transcript, deadline)
+
+    research, sources = "", []
+    if config.RESEARCH_ENABLED and deadline.remaining() > 200:
+        progress("🔎 Researching facts to back up your points...")
+        try:
+            result = gemini.generate(
+                prompts.RESEARCH_SYSTEM, prompts.research_prompt(transcript), deadline,
+                search=True, max_seconds=45,
+            )
+            research, sources = result["text"], result["sources"]
+        except gemini.GeminiError as exc:
+            print(f"[research] skipped: {exc}")
+
+    progress("✍️ Writing the draft in your voice...")
+    draft = _clean_draft(llm.generate_json(
+        prompts.WRITER_SYSTEM, prompts.writer_prompt(transcript, research, posts, keywords), deadline,
+        tier="pro", max_seconds=120, temperature=0.8,
+    ))
+
+    editor_notes: List[str] = []
+    if deadline.remaining() > 75:
+        progress("🧐 Editor pass: checking voice, facts and SEO...")
+        try:
+            edited = llm.generate_json(
+                prompts.EDITOR_SYSTEM,
+                prompts.editor_prompt(draft, transcript, _failed_checks(draft), posts),
+                deadline, tier="pro", max_seconds=100, temperature=0.4,
+            )
+            editor_notes = content.string_list(edited.pop("editorNotes", []), limit=6)
+            # Keep fields the editor dropped.
+            draft = _clean_draft({**draft, **{k: v for k, v in edited.items() if v}})
+        except llm.LLMError as exc:
+            editor_notes = [f"Editor pass skipped: {exc}"]
+
+    draft["research"] = research
+    draft["sources"] = sources[:8]
+    draft["editorNotes"] = editor_notes
+    draft["searchQueries"] = keywords
+    return draft
+
+
+def draft_meta(draft: Dict[str, Any]) -> Dict[str, Any]:
+    keys = (
+        "description", "primaryKeyword", "secondaryKeywords", "searchIntent", "cluster",
+        "contentType", "tags", "socialPost", "titleOptions",
+    )
+    meta = {k: draft.get(k) for k in keys if draft.get(k) not in (None, "", [])}
+    if draft.get("sources"):
+        meta["sources"] = [{"title": s.get("title", ""), "uri": s.get("uri", "")} for s in draft["sources"]]
+    return meta
+
+
+CONTENT_TYPES = {"opinion", "guide", "case-study", "explainer"}
+
+
+def draft_columns(draft: Dict[str, Any], body: str) -> Dict[str, Any]:
+    """Values for the Notion columns you can see and filter on."""
+    content_type = str(draft.get("contentType") or "").strip().lower()
+    return {
+        "Description": draft.get("description", ""),
+        "Tags": draft.get("tags") or [],
+        "Content Type": content_type if content_type in CONTENT_TYPES else "",
+        "Words": content.word_count(body),
+        "SEO Score": seo_score({**draft, "bodyMarkdown": body}),
+    }
+
+
+def save_draft_to_notion(draft: Dict[str, Any], idea_id: Optional[str] = None) -> Dict[str, Any]:
+    blocks = notion.markdown_to_blocks(draft["bodyMarkdown"])
+    page = notion.create_page(
+        draft["title"], draft["slug"], "Draft", blocks,
+        primary_keyword=draft.get("primaryKeyword", ""),
+        cluster=draft.get("cluster", ""),
+        meta=draft_meta(draft),
+        icon="📝",
+        extra=draft_columns(draft, draft["bodyMarkdown"]),
+    )
+    if idea_id:
+        try:  # the idea became this draft; take it off the ideas list
+            notion.update_props(idea_id, status="Archived")
+        except RuntimeError as exc:
+            print(f"[idea] could not archive {idea_id}: {exc}")
+    return page
+
+
+# ---------------------------------------------------------------------------
+# Revisions (works on the live Notion page, so Amr's manual edits are kept)
+# ---------------------------------------------------------------------------
+
+def revise_draft(page_id: str, request: str, deadline: Deadline) -> Dict[str, Any]:
+    props = notion.page_props(notion.get_page(page_id))
+    body = notion.read_page_markdown(page_id)
+    meta = props["meta"]
+    meta["description"] = props["description"] or meta.get("description", "")
+    result = llm.generate_json(
+        prompts.REVISER_SYSTEM,
+        prompts.revise_prompt(props["title"], meta.get("description", ""), body, request),
+        deadline, tier="pro", max_seconds=120, temperature=0.5,
+    )
+    new_body = re.sub(r"^#\s+", "## ", str(result.get("bodyMarkdown") or body).strip(), flags=re.MULTILINE)
+    new_title = content.one_line(result.get("title")) or props["title"]
+    meta["description"] = content.one_line(result.get("description")) or meta.get("description", "")
+
+    # A fresh page per version: fast, and the previous version stays in Notion's trash.
+    columns = draft_columns(
+        {**meta, "title": new_title, "tags": props["tags"] or meta.get("tags"),
+         "contentType": props["contentType"] or meta.get("contentType"),
+         "primaryKeyword": props["primaryKeyword"]},
+        new_body,
+    )
+    page = notion.create_page(
+        new_title, props["slug"], "Draft", notion.markdown_to_blocks(new_body),
+        primary_keyword=props["primaryKeyword"], cluster=props["cluster"] or meta.get("cluster", ""),
+        meta=meta, icon="📝", extra=columns,
+    )
+    notion.archive_page(page_id)
+    return {
+        "page": page,
+        "title": new_title,
+        "meta": meta,
+        "body": new_body,
+        "summary": content.one_line(result.get("changeSummary")),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Publishing
+# ---------------------------------------------------------------------------
+
+IMAGE_EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg"}
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
+
+
+def _download_image(url: str) -> Optional[Tuple[bytes, str]]:
+    try:
+        resp = requests.get(url, timeout=20)
+    except requests.RequestException:
+        return None
+    mime = resp.headers.get("Content-Type", "").split(";")[0].strip().lower()
+    if not resp.ok or mime not in IMAGE_EXT or len(resp.content) > MAX_IMAGE_BYTES:
+        return None
+    return resp.content, IMAGE_EXT[mime]
+
+
+def _resolve_slug(wanted: str, notion_id: str) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """Find a slug that is free or already belongs to this Notion page.
+    Returns (slug, existing file info for this page or None)."""
+    candidate = wanted
+    for n in range(2, 12):
+        existing = github.get_file(f"content/blog/{candidate}.md")
+        if not existing:
+            return candidate, None
+        owner = content.parse_frontmatter(existing["text"]).get("notionId")
+        if owner == notion_id:
+            return candidate, existing
+        candidate = f"{wanted}-{n}"
+    raise RuntimeError(f"Could not find a free slug for '{wanted}'.")
+
+
+def publish(page_id: str) -> Dict[str, Any]:
+    page = notion.get_page(page_id)
+    props = notion.page_props(page)
+    title = content.one_line(props["title"])
+    meta = props["meta"]
+    # Edits made in Notion's columns win over what the bot generated.
+    if props["primaryKeyword"]:
+        meta["primaryKeyword"] = props["primaryKeyword"]
+    if props["description"]:
+        meta["description"] = content.one_line(props["description"])
+    if props["tags"]:
+        meta["tags"] = props["tags"]
+    if props["cluster"]:
+        meta["cluster"] = props["cluster"]
+    if props["contentType"]:
+        meta["contentType"] = props["contentType"]
+
+    wanted = content.slugify(props["slug"], fallback=content.slugify(title))
+    slug, existing = _resolve_slug(wanted, props["id"])
+
+    files: Dict[str, bytes] = {}
+    media_dir = f"public/blog-media/{slug}"
+
+    def handle_image(url: str, caption: str, hosted: bool) -> Optional[str]:
+        # Notion-hosted image URLs expire after an hour, so copy them into the repo.
+        if not hosted:
+            return url
+        downloaded = _download_image(url)
+        if not downloaded:
+            return None
+        data, ext = downloaded
+        name = hashlib.sha1(data).hexdigest()[:12]
+        files[f"{media_dir}/{name}.{ext}"] = data
+        return f"/blog-media/{slug}/{name}.{ext}"
+
+    body = notion.read_page_markdown(page_id, handle_image)
+    problems = content.validate_for_publish(title, slug, body)
+    if problems:
+        return {"ok": False, "problems": problems}
+
+    cover_path = None
+    if props["cover"]:
+        cover_path = handle_image(props["cover"]["url"], title, props["cover"]["hosted"])
+
+    published_date = None
+    if existing:
+        published_date = content.parse_frontmatter(existing["text"]).get("date")
+
+    post_file = content.build_post_file(
+        title, meta, body, notion_id=props["id"], published_date=published_date, cover_image=cover_path
+    )
+    files[f"content/blog/{slug}.md"] = post_file.encode("utf-8")
+    verb = "Update" if existing else "Publish"
+    github.commit_files(files, f"{verb} blog post: {title}")
+
+    live_url = f"{config.SITE_URL}/blog/{slug}"
+    published_on = content.parse_frontmatter(post_file).get("date") or ""
+    notion.update_props(page_id, status="Published", slug=slug, extra={
+        "Live URL": live_url,
+        "Published Date": str(published_on)[:10],
+        "Words": content.word_count(body),
+        "SEO Score": seo_score({**meta, "title": title, "bodyMarkdown": body}),
+    })
+    social = str(meta.get("socialPost") or "").replace("[LINK]", live_url)
+    return {
+        "ok": True,
+        "url": live_url,
+        "title": title,
+        "social": social,
+        "updated": bool(existing),
+        "images": len([p for p in files if p.startswith(media_dir)]),
+        "indexUrls": index_urls(slug, meta),
+    }
+
+
+def index_urls(slug: str, meta: Dict[str, Any]) -> List[str]:
+    urls = [f"{config.SITE_URL}/blog/{slug}", f"{config.SITE_URL}/blog"]
+    if meta.get("cluster"):
+        urls.append(f"{config.SITE_URL}/blog/topic/{taxonomy_slug(str(meta['cluster']))}")
+    return urls
+
+
+def taxonomy_slug(name: str) -> str:
+    """Mirror of taxonomySlug() in src/lib/blog.ts."""
+    value = name.lower().replace("&", " and ")
+    return re.sub(r"[^a-z0-9]+", "-", value).strip("-")
+
+
+# ---------------------------------------------------------------------------
+# Ideas: capture a thought now, interview about it later
+# ---------------------------------------------------------------------------
+
+def create_idea(raw: str, deadline: Deadline) -> Dict[str, Any]:
+    posts = github.existing_posts(limit=25)
+    card = llm.generate_json(prompts.IDEA_SYSTEM, prompts.idea_prompt(raw, posts), deadline, max_seconds=40)
+    title = content.one_line(card.get("title")) or content.one_line(raw)[:80] or "New idea"
+    angle = content.one_line(card.get("angle"))
+    questions = content.string_list(card.get("questions"), limit=6)
+    body = "## Working Angle\n\n" + (angle or raw) + "\n\n## Raw note\n\n" + raw.strip()
+    if questions:
+        body += "\n\n## Questions to Explore with Mr. Blog\n\n" + "\n".join(f"- {q}" for q in questions)
+    content_type = str(card.get("contentType") or "").strip().lower()
+    page = notion.create_page(
+        title, "", "Idea", notion.markdown_to_blocks(body),
+        primary_keyword=content.one_line(card.get("primaryKeyword")),
+        cluster=content.one_line(card.get("cluster")),
+        icon="💡",
+        extra={
+            "Tags": content.string_list(card.get("tags"), limit=3),
+            "Content Type": content_type if content_type in CONTENT_TYPES else "",
+            "Priority": "Medium",
+        },
+    )
+    return {"page": page, "title": title, "angle": angle, "questions": questions}
+
+
+def idea_brief(page_id: str) -> Dict[str, str]:
+    """Title and notes of an idea page, used to open an interview about it."""
+    props = notion.page_props(notion.get_page(page_id))
+    notes = notion.read_page_markdown(page_id)
+    return {"id": props["id"], "title": props["title"], "keyword": props["primaryKeyword"], "notes": notes[:3000]}

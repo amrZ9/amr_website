@@ -123,6 +123,8 @@ export default function RootLayout({
     >
       <head>
         <meta name="color-scheme" content="dark light" />
+        <link rel="preconnect" href="https://www.googletagmanager.com" />
+        <link rel="preconnect" href="https://www.google-analytics.com" />
         <script
           dangerouslySetInnerHTML={{
             __html: `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}if(sessionStorage.getItem("amrz9_preloader_seen")==="1"){document.documentElement.dataset.preloaderSeen="1";}}catch(e){}`,

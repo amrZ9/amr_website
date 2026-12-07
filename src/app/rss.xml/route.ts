@@ -24,6 +24,7 @@ export async function GET() {
       <guid isPermaLink="true">${SITE_URL}/blog/${post.slug}</guid>
       <pubDate>${new Date(`${post.date}T00:00:00Z`).toUTCString()}</pubDate>
       <description>${escapeXml(post.description)}</description>
+${post.tags.map((tag) => `      <category>${escapeXml(tag)}</category>`).join("\n")}
     </item>`
     )
     .join("\n");
@@ -35,6 +36,7 @@ export async function GET() {
     <link>${SITE_URL}/blog</link>
     <description>Opinions, growth strategy notes, and founder lessons from Amr Ahmed A.Aziz — on building products, marketing, and shipping ideas.</description>
     <language>en-us</language>
+    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
     <atom:link href="${SITE_URL}/rss.xml" rel="self" type="application/rss+xml" />
 ${items}
   </channel>
