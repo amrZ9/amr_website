@@ -103,14 +103,21 @@ def _call_gemini_raw(
     models_to_try = [GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.0-flash"]
     seen = set()
     resp = None
+    is_vertex_express = GEMINI_API_KEY.startswith("AQ.")
     for model in models_to_try:
         if model in seen:
             continue
         seen.add(model)
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent?key={GEMINI_API_KEY}"
-        )
+        if is_vertex_express:
+            url = (
+                f"https://aiplatform.googleapis.com/v1/publishers/google/models/"
+                f"{model}:generateContent?key={GEMINI_API_KEY}"
+            )
+        else:
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model}:generateContent?key={GEMINI_API_KEY}"
+            )
         body: Dict[str, Any] = {
             "system_instruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": parts}],
