@@ -100,35 +100,30 @@ def _call_gemini_raw(
         })
     parts.append({"text": user_prompt})
 
-    models_to_try = [GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.0-flash"]
+    headers = {
+        "Content-Type": "application/json",
+        "x-goog-api-key": GEMINI_API_KEY,
+    }
+    models_to_try = [GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
     seen = set()
     resp = None
-    is_vertex_express = GEMINI_API_KEY.startswith("AQ.")
     for model in models_to_try:
         if model in seen:
             continue
         seen.add(model)
-        if is_vertex_express:
-            url = (
-                f"https://aiplatform.googleapis.com/v1/publishers/google/models/"
-                f"{model}:generateContent?key={GEMINI_API_KEY}"
-            )
-        else:
-            url = (
-                f"https://generativelanguage.googleapis.com/v1beta/models/"
-                f"{model}:generateContent?key={GEMINI_API_KEY}"
-            )
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         body: Dict[str, Any] = {
             "system_instruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": parts}],
         }
         if json_mode:
             body["generationConfig"] = {"response_mime_type": "application/json"}
-        resp = requests.post(url, json=body, timeout=50)
+        resp = requests.post(url, headers=headers, json=body, timeout=50)
         if resp.status_code != 404:
             break
     assert resp is not None
-    resp.raise_for_status()
+    if not resp.ok:
+        raise RuntimeError(f"Gemini {resp.status_code}: {resp.text[:250]}")
     return resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
 
 
