@@ -83,6 +83,26 @@ def tg_download_voice(file_id: str) -> Tuple[bytes, str]:
 # Gemini helper (text + voice audio natively, with automatic model fallback)
 # ---------------------------------------------------------------------------
 
+def _pick_gemini_model(headers: Dict[str, str]) -> str:
+    """Auto-discover the best available Gemini Flash model for this API key."""
+    r = requests.get("https://generativelanguage.googleapis.com/v1beta/models", headers=headers, timeout=15)
+    r.raise_for_status()
+    models = r.json().get("models", [])
+    candidates = [
+        m["name"].replace("models/", "")
+        for m in models
+        if "generateContent" in m.get("supportedGenerationMethods", [])
+        and "gemini" in m.get("name", "").lower()
+    ]
+    # Prefer newest flash models first, then any gemini model
+    flash = [c for c in candidates if "flash" in c.lower() and "lite" not in c.lower()]
+    if flash:
+        return flash[-1]
+    if candidates:
+        return candidates[-1]
+    return GEMINI_MODEL
+
+
 def _call_gemini_raw(
     system_prompt: str,
     user_prompt: str,
@@ -104,26 +124,17 @@ def _call_gemini_raw(
         "Content-Type": "application/json",
         "x-goog-api-key": GEMINI_API_KEY,
     }
-    models_to_try = [GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
-    seen = set()
-    resp = None
-    for model in models_to_try:
-        if model in seen:
-            continue
-        seen.add(model)
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        body: Dict[str, Any] = {
-            "system_instruction": {"parts": [{"text": system_prompt}]},
-            "contents": [{"role": "user", "parts": parts}],
-        }
-        if json_mode:
-            body["generationConfig"] = {"response_mime_type": "application/json"}
-        resp = requests.post(url, headers=headers, json=body, timeout=50)
-        if resp.status_code != 404:
-            break
-    assert resp is not None
+    model = _pick_gemini_model(headers)
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    body: Dict[str, Any] = {
+        "system_instruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"role": "user", "parts": parts}],
+    }
+    if json_mode:
+        body["generationConfig"] = {"response_mime_type": "application/json"}
+    resp = requests.post(url, headers=headers, json=body, timeout=50)
     if not resp.ok:
-        raise RuntimeError(f"Gemini {resp.status_code}: {resp.text[:250]}")
+        raise RuntimeError(f"Gemini ({model}) {resp.status_code}: {resp.text[:250]}")
     return resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
 
 
