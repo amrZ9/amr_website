@@ -216,6 +216,37 @@ class WebhookSecurityTests(unittest.TestCase):
             self.post(body, "test-secret")
             self.assertEqual(handled.call_count, 1)
 
+    def test_first_private_chat_claims_the_bot_when_no_chat_id_is_set(self):
+        store = {}
+
+        class FakeState:
+            def get(self, key, default=None):
+                return store.get(key, default)
+
+            def set(self, key, value):
+                store[key] = value
+
+            def seen(self, uid):
+                return False
+
+            def mark(self, uid):
+                pass
+
+        with mock.patch.object(self.telegram.config, "TELEGRAM_ALLOWED_CHAT_ID", ""), \
+                mock.patch.object(self.telegram.notion, "BotState", FakeState), \
+                mock.patch.object(self.telegram, "send"), \
+                mock.patch.object(self.telegram, "handle_message") as handled:
+            group = {"update_id": 9, "message": {"chat": {"id": 7, "type": "group"}, "text": "hi"}}
+            self.post(group, "test-secret")
+            self.assertNotIn("ownerChatId", store)
+            mine = {"update_id": 10, "message": {"chat": {"id": 555, "type": "private"}, "text": "hi"}}
+            self.post(mine, "test-secret")
+            self.assertEqual(store["ownerChatId"], 555)
+            stranger = {"update_id": 11, "message": {"chat": {"id": 666, "type": "private"}, "text": "hi"}}
+            self.post(stranger, "test-secret")
+            self.assertEqual(handled.call_count, 1)
+            self.assertEqual(store["ownerChatId"], 555)
+
 
 if __name__ == "__main__":
     unittest.main()

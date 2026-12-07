@@ -402,18 +402,28 @@ class handler(BaseHTTPRequestHandler):
         message = update.get("message") or (update.get("callback_query") or {}).get("message") or {}
         chat_id = (message.get("chat") or {}).get("id")
 
-        # 2. Only the owner's chat. Until the chat id is configured, /start reveals it.
-        if not config.TELEGRAM_ALLOWED_CHAT_ID or str(chat_id) != config.TELEGRAM_ALLOWED_CHAT_ID:
-            is_start = str((update.get("message") or {}).get("text", "")).startswith("/start")
-            if chat_id and is_start and not config.TELEGRAM_ALLOWED_CHAT_ID:
-                send(chat_id, f"Your chat ID is <code>{esc(chat_id)}</code>. Set it as TELEGRAM_ALLOWED_CHAT_ID.")
+        # 2. Only the owner's chat. TELEGRAM_ALLOWED_CHAT_ID pins it; without it, the first
+        #    private chat to message the bot claims it (saved in Notion) and others are ignored.
+        if not chat_id or (config.TELEGRAM_ALLOWED_CHAT_ID and str(chat_id) != config.TELEGRAM_ALLOWED_CHAT_ID):
             self._json(200, {"ok": True})
             return
 
         deadline = Deadline(config.REQUEST_BUDGET_SECONDS)
         try:
-            # 3. Telegram retries slow webhooks: never process the same update twice.
             state = notion.BotState()
+            if not config.TELEGRAM_ALLOWED_CHAT_ID:
+                owner = state.get("ownerChatId")
+                if owner and str(owner) != str(chat_id):
+                    self._json(200, {"ok": True})
+                    return
+                if not owner:
+                    if (message.get("chat") or {}).get("type") != "private":
+                        self._json(200, {"ok": True})
+                        return
+                    state.set("ownerChatId", chat_id)
+                    send(chat_id, "🔒 Mr. Blog is now locked to this chat. Nobody else can use it.")
+
+            # 3. Telegram retries slow webhooks: never process the same update twice.
             update_id = update.get("update_id")
             if update_id is not None:
                 if state.seen(update_id):
