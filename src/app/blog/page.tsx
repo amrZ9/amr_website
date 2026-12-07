@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { BlogPostList, TopicNav } from "@/components/BlogPostList";
+import { NewsletterBox } from "@/components/NewsletterBox";
 import { profile } from "@/data/profile";
 import { getAllPosts, getTopics } from "@/lib/blog";
 import { buildPageMetadata } from "@/lib/seo";
@@ -58,6 +59,7 @@ export default function BlogIndexPage() {
           </section>
 
           <BlogPostList posts={posts} />
+          <NewsletterBox source="/blog" />
         </div>
       </main>
       <Footer />

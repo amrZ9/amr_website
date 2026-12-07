@@ -15,7 +15,7 @@ from typing import Any, Dict, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import claude, config, content, gemini, notion, seo_tools, setup, writer  # noqa: E402
+from lib import claude, config, content, gemini, notion, seo_tools, setup, subscribers, writer  # noqa: E402
 from lib.tg import Deadline, answer_callback, download_file, esc, send, typing  # noqa: E402
 
 MAIN_BUTTONS = [[("✍️ Draft Article", "draft_now"), ("🆕 New Topic", "new_topic")]]
@@ -35,6 +35,10 @@ HELP_TEXT = (
     "/draft: write the article from our conversation\n"
     "/revise &lt;what to change&gt;: revise the latest draft\n"
     "/drafts: list unpublished drafts\n"
+    "/subscribers: who signed up for your newsletter\n"
+    "/refresh: update an older post with current facts\n"
+    "\nSchedule a post: set it to <b>Ready</b> with a <b>Published Date</b> in Notion and I publish it "
+    "that morning.\n"
     "/cancel: stop waiting for revision instructions\n"
     "/status: check the bot's setup"
 )
@@ -130,7 +134,7 @@ def do_revise(chat_id: int, page_id: str, request: str, state: notion.BotState, 
     send(chat_id, "\n".join(lines), draft_buttons(page["id"], result["meta"].get("titleOptions")))
 
 
-def do_publish(chat_id: int, page_id: str, deadline: Deadline) -> None:
+def do_publish(chat_id: int, page_id: str, deadline: Deadline, state: Optional[notion.BotState] = None) -> None:
     send(chat_id, "🚀 Publishing...")
     result = writer.publish(page_id)
     if not result["ok"]:
@@ -143,9 +147,17 @@ def do_publish(chat_id: int, page_id: str, deadline: Deadline) -> None:
     send(
         chat_id,
         f"✅ <b>{action}!</b> {esc(result['title'])}\n{esc(result['url'])}\n"
-        f"<i>The site rebuilds in about a minute.</i>{extra}\n\n"
-        f"<b>Ready-to-post LinkedIn/X caption:</b>\n{esc(result['social'])}",
+        f"<i>The site rebuilds in about a minute. Your launch kit is coming next.</i>{extra}",
     )
+    send_distribution_kit(chat_id, result, deadline)
+    if not result["updated"]:
+        count = len(subscribers.all_subscribers())
+        if subscribers.draft_newsletter(result["title"], result["description"], result["url"]):
+            send(chat_id, f"📬 A newsletter draft for your {count} subscriber(s) is waiting in Buttondown. Review and send it there.")
+        elif count:
+            send(chat_id, f"📬 You have {count} subscriber(s). /subscribers lists them.")
+        if state is not None and deadline.remaining() > 110:
+            offer_backlinks(chat_id, result, state, deadline)
     # Tell Bing and friends right away (Google picks it up from the sitemap).
     ping = seo_tools.indexnow(result["indexUrls"], deadline, wait_for=result["url"],
                               wait_budget=max(0.0, min(150.0, deadline.remaining() - 30)))
@@ -153,6 +165,98 @@ def do_publish(chat_id: int, page_id: str, deadline: Deadline) -> None:
         send(chat_id, "📡 Search engines notified (IndexNow: Bing, Yandex and others).")
     else:
         send(chat_id, f"📡 IndexNow ping skipped: {esc(ping['reason'])}. Search engines will still find it via the sitemap.")
+
+
+def send_distribution_kit(chat_id: int, result: Dict[str, Any], deadline: Deadline) -> None:
+    """Three ready-to-paste messages: each one is a single long-press to copy."""
+    typing(chat_id)
+    kit = writer.distribution_kit(result["title"], result["description"], result["body"], result["url"],
+                                  deadline, fallback=result.get("social", ""))
+    if kit["linkedin"]:
+        send(chat_id, "💼 <b>LinkedIn</b>")
+        send(chat_id, esc(kit["linkedin"]))
+    if kit["xThread"]:
+        send(chat_id, f"𝕏 <b>X thread</b> ({len(kit['xThread'])} posts, one message each)")
+        for tweet in kit["xThread"]:
+            send(chat_id, esc(tweet))
+    send(chat_id, "💬 <b>WhatsApp / Telegram</b>")
+    send(chat_id, esc(kit["share"]))
+
+
+def do_list_subscribers(chat_id: int) -> None:
+    people = subscribers.all_subscribers()
+    if not people:
+        send(chat_id, "📬 No subscribers yet. The signup box is at the end of every post.")
+        return
+    lines = [f"📬 <b>{len(people)} subscriber(s)</b>"]
+    lines += [f"{esc(p['email'])} · {esc(p.get('date', ''))}" for p in people[-60:]]
+    if len(people) > 60:
+        lines.append("(showing the latest 60; the full list is in the 📬 row in Notion)")
+    send(chat_id, "\n".join(lines))
+
+
+def offer_backlinks(chat_id: int, result: Dict[str, Any], state: notion.BotState, deadline: Deadline) -> None:
+    typing(chat_id)
+    edits = writer.suggest_backlinks(result["slug"], result["title"], result["description"], deadline)
+    if not edits:
+        return
+    state.set("backlinks", {"title": result["title"], "edits": edits})
+    lines = [f"🔗 <b>Link to it from {len(edits)} older post(s)?</b> Search engines find new posts faster "
+             "through links from older ones."]
+    for edit in edits:
+        lines += ["", f"<b>{esc(edit['title'])}</b>", f"<i>{esc(edit['replace'][:400])}</i>"]
+    send(chat_id, "\n".join(lines), [[("✅ Add these links", "bl:yes"), ("Skip", "bl:no")]])
+
+
+def do_apply_backlinks(chat_id: int, state: notion.BotState) -> None:
+    pending = state.get("backlinks") or {}
+    state.data.pop("backlinks", None)
+    state.save()
+    if not pending.get("edits"):
+        send(chat_id, "Those link suggestions have expired.")
+        return
+    result = writer.apply_backlinks(pending["edits"], pending.get("title", "new post"))
+    if not result["applied"]:
+        send(chat_id, "The older posts changed since I suggested this, so I left them alone.")
+        return
+    text = "🔗 Linked from: " + esc(", ".join(result["applied"])) + ". The site rebuilds in about a minute."
+    if result["notion_missed"]:
+        text += ("\n⚠️ I couldn't find the same sentence in Notion for: " + esc(", ".join(result["notion_missed"]))
+                 + ". If you republish those from Notion, add the link there too.")
+    send(chat_id, text)
+
+
+def do_list_refreshable(chat_id: int) -> None:
+    posts = writer.github.existing_posts(limit=40)
+    if not posts:
+        send(chat_id, "No published posts yet.")
+        return
+    oldest = sorted(posts, key=lambda p: p.get("date") or "")[:6]
+    rows = []
+    for post in oldest:
+        slug = post["url"].rstrip("/").rsplit("/", 1)[-1]
+        label = post["title"] if len(post["title"]) <= 44 else post["title"][:42] + "…"
+        rows.append([(f"🔄 {label}", f"rf:{slug}"[:64])])
+    send(chat_id, "🔄 <b>Refresh a post</b> with current facts (oldest first). I'll update it in Notion "
+                  "for you to review, then you republish:", rows)
+
+
+def do_refresh(chat_id: int, slug: str, state: notion.BotState, deadline: Deadline) -> None:
+    send(chat_id, f"🔄 Refreshing /blog/{esc(slug)}...")
+    result = writer.refresh_post(slug, deadline, lambda msg: send(chat_id, esc(msg)))
+    page = result["page"]
+    state.set("currentDraft", page["id"])
+    lines = [
+        f"✅ <b>Refreshed:</b> {esc(result['title'])}",
+        esc(result["summary"]),
+        "",
+        seo_lines(result["title"], result["meta"], result["body"]),
+        "",
+        "The live post is unchanged until you tap 🚀 Publish. Republishing keeps the original date "
+        "and shows an \"Updated\" date.",
+        f'🔗 <a href="{esc(page["url"])}">Review in Notion</a>',
+    ]
+    send(chat_id, "\n".join(lines), draft_buttons(page["id"]))
 
 
 def do_save_idea(chat_id: int, raw: str, deadline: Deadline) -> None:
@@ -267,7 +371,15 @@ def handle_callback(cb: Dict[str, Any], state: notion.BotState, deadline: Deadli
             [[("✅ Yes, publish", f"go:{page_id}"), ("Not yet", "noop")]],
         )
     elif data.startswith("go:"):
-        do_publish(chat_id, data.split(":", 1)[1], deadline)
+        do_publish(chat_id, data.split(":", 1)[1], deadline, state)
+    elif data == "bl:yes":
+        do_apply_backlinks(chat_id, state)
+    elif data == "bl:no":
+        state.data.pop("backlinks", None)
+        state.save()
+        send(chat_id, "OK, no links added.")
+    elif data.startswith("rf:"):
+        do_refresh(chat_id, data.split(":", 1)[1], state, deadline)
     elif data.startswith("idea:"):
         do_start_idea(chat_id, data.split(":", 1)[1], state, deadline)
     elif data.startswith("revise:"):
@@ -292,6 +404,15 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
     if command in ("/start", "/help"):
         setup.sync_commands()
         send(chat_id, HELP_TEXT, MAIN_BUTTONS)
+        return
+    if command == "/refresh":
+        if arg.strip():
+            do_refresh(chat_id, arg.strip().rstrip("/").rsplit("/", 1)[-1], state, deadline)
+        else:
+            do_list_refreshable(chat_id)
+        return
+    if command == "/subscribers":
+        do_list_subscribers(chat_id)
         return
     if command == "/ideas":
         do_list_ideas(chat_id)
@@ -368,8 +489,68 @@ def redact(message: str) -> str:
     return message
 
 
+def owner_chat(state: notion.BotState) -> Optional[str]:
+    return config.TELEGRAM_ALLOWED_CHAT_ID or state.get("ownerChatId")
+
+
+def run_daily(deadline: Deadline) -> Dict[str, Any]:
+    """Vercel Cron, every morning: publish scheduled posts; on Sundays, send the weekly nudge."""
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone(timedelta(hours=2)))  # Cairo
+    today = now.date().isoformat()
+    state = notion.BotState()
+    if state.get("lastDaily") == today:
+        return {"skipped": "already ran today"}
+    state.set("lastDaily", today)
+    chat_id = owner_chat(state)
+    if not chat_id:
+        return {"skipped": "no owner chat yet"}
+
+    published = 0
+    for page in notion.scheduled_ready(today):
+        if deadline.remaining() < 120:
+            break
+        props = notion.page_props(page)
+        send(chat_id, f"📅 Scheduled for today: <b>{esc(props['title'])}</b>")
+        do_publish(chat_id, props["id"], deadline, state)
+        published += 1
+
+    if now.weekday() == 6 and deadline.remaining() > 30:  # Sunday
+        send_weekly_nudge(chat_id)
+    return {"published": published}
+
+
+def send_weekly_nudge(chat_id: Any) -> None:
+    posts = github_posts()
+    counts = notion.pipeline_counts()
+    lines = ["☀️ <b>Your Sunday blog check</b>"]
+    if posts:
+        latest = posts[0]
+        lines.append(f"Last post: {esc(latest['title'])}" + (f" ({esc(latest['date'])})" if latest.get("date") else ""))
+    lines.append(f"Pipeline: {counts.get('Idea', 0)} ideas · {counts.get('Draft', 0)} drafts · "
+                 f"{counts.get('Ready', 0)} ready")
+    buttons = None
+    ideas = [notion.page_props(p) for p in notion.list_ideas(limit=1)]
+    if ideas:
+        lines += ["", f"💡 Best next topic: <b>{esc(ideas[0]['title'])}</b>",
+                  "Ten minutes of talking is enough for a draft."]
+        buttons = [[("🎙 Interview me on this", f"idea:{ideas[0]['id']}")]]
+    send(chat_id, "\n".join(lines), buttons)
+
+
+def github_posts() -> list:
+    try:
+        return writer.github.existing_posts(limit=5)
+    except Exception:  # the nudge still goes out without it
+        return []
+
+
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if "cron=daily" in self.path:
+            self._cron()
+            return
         # Visiting the URL (or any health check) makes sure Telegram is pointed here with the secret.
         result = setup.ensure_webhook(self.headers.get("Host"))
         self._json(200, {
@@ -380,7 +561,71 @@ class handler(BaseHTTPRequestHandler):
             "missingSettings": config.missing_settings(),
         })
 
+    def _cron(self) -> None:
+        auth = self.headers.get("Authorization", "")
+        if config.CRON_SECRET:
+            allowed = hmac.compare_digest(auth.encode(), f"Bearer {config.CRON_SECRET}".encode())
+        else:
+            # Without CRON_SECRET, accept Vercel's cron agent; running at most once a day limits abuse.
+            allowed = self.headers.get("User-Agent", "").startswith("vercel-cron")
+        if not allowed:
+            self._json(401, {"ok": False})
+            return
+        try:
+            result = run_daily(Deadline(config.REQUEST_BUDGET_SECONDS))
+        except Exception as exc:
+            traceback.print_exc()
+            result = {"error": redact(str(exc))[:200]}
+        self._json(200, {"ok": True, **result})
+
+    def do_OPTIONS(self):
+        # CORS preflight for the blog's subscribe form.
+        self.send_response(204)
+        self._cors()
+        self.end_headers()
+
+    def _cors(self) -> None:
+        origin = self.headers.get("Origin", "")
+        if origin in subscribers.allowed_origins():
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Max-Age", "86400")
+
+    def _subscribe(self) -> None:
+        try:
+            length = min(int(self.headers.get("Content-Length", "0")), 4096)
+            data = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+        except (ValueError, UnicodeDecodeError):
+            data = {}
+        if not isinstance(data, dict):
+            data = {}
+        ip = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip() or "?"
+        if data.get("website"):  # honeypot field: only bots fill it
+            self._json(200, {"ok": True}, cors=True)
+            return
+        if self.headers.get("Origin", "") not in subscribers.allowed_origins() or subscribers.rate_limited(ip):
+            self._json(429, {"ok": False, "error": "Too many attempts. Try again later."}, cors=True)
+            return
+        try:
+            result = subscribers.add(str(data.get("email") or ""), str(data.get("source") or ""))
+        except Exception:  # never leak internals to the public form
+            traceback.print_exc()
+            self._json(500, {"ok": False, "error": "Something went wrong. Please try again."}, cors=True)
+            return
+        if result.get("new"):
+            owner = config.TELEGRAM_ALLOWED_CHAT_ID or notion.BotState().get("ownerChatId")
+            if owner:
+                send(owner, f"📬 New subscriber ({result['count']} total) from {esc(data.get('source') or 'the blog')}")
+        status = 200 if result["ok"] else 400
+        self._json(status, {"ok": result["ok"], "error": result.get("error")}, cors=True)
+
     def do_POST(self):
+        # The blog's form posts to /api/telegram?action=subscribe (same function, no extra routing).
+        if "action=subscribe" in self.path or self.path.split("?")[0].rstrip("/").endswith("/subscribe"):
+            self._subscribe()
+            return
         # 1. Only Telegram knows the webhook secret. Fail closed when it is not configured.
         secret = self.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
         if not config.TELEGRAM_WEBHOOK_SECRET or not hmac.compare_digest(
@@ -441,8 +686,10 @@ class handler(BaseHTTPRequestHandler):
 
         self._json(200, {"ok": True})
 
-    def _json(self, status: int, body: Dict[str, Any]) -> None:
+    def _json(self, status: int, body: Dict[str, Any], cors: bool = False) -> None:
         self.send_response(status)
+        if cors:
+            self._cors()
         self.send_header("Content-Type", "application/json")
         self.end_headers()
         self.wfile.write(json.dumps(body).encode())

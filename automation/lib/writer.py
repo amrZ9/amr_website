@@ -237,7 +237,7 @@ def _download_image(url: str) -> Optional[Tuple[bytes, str]]:
     return resp.content, IMAGE_EXT[mime]
 
 
-def _resolve_slug(wanted: str, notion_id: str) -> Tuple[str, Optional[Dict[str, Any]]]:
+def _resolve_slug(wanted: str, notion_id: str, adopt: str = "") -> Tuple[str, Optional[Dict[str, Any]]]:
     """Find a slug that is free or already belongs to this Notion page.
     Returns (slug, existing file info for this page or None)."""
     candidate = wanted
@@ -246,7 +246,8 @@ def _resolve_slug(wanted: str, notion_id: str) -> Tuple[str, Optional[Dict[str, 
         if not existing:
             return candidate, None
         owner = content.parse_frontmatter(existing["text"]).get("notionId")
-        if owner == notion_id:
+        # A hand-written post (no notionId) can be taken over by the Notion page made from it by /refresh.
+        if owner == notion_id or (not owner and adopt and adopt == candidate):
             return candidate, existing
         candidate = f"{wanted}-{n}"
     raise RuntimeError(f"Could not find a free slug for '{wanted}'.")
@@ -270,7 +271,7 @@ def publish(page_id: str) -> Dict[str, Any]:
         meta["contentType"] = props["contentType"]
 
     wanted = content.slugify(props["slug"], fallback=content.slugify(title))
-    slug, existing = _resolve_slug(wanted, props["id"])
+    slug, existing = _resolve_slug(wanted, props["id"], adopt=str(meta.get("adoptedFrom") or ""))
 
     files: Dict[str, bytes] = {}
     media_dir = f"public/blog-media/{slug}"
@@ -295,6 +296,8 @@ def publish(page_id: str) -> Dict[str, Any]:
     cover_path = None
     if props["cover"]:
         cover_path = handle_image(props["cover"]["url"], title, props["cover"]["hosted"])
+    elif meta.get("coverImage"):
+        cover_path = str(meta["coverImage"])
 
     published_date = None
     if existing:
@@ -323,8 +326,168 @@ def publish(page_id: str) -> Dict[str, Any]:
         "social": social,
         "updated": bool(existing),
         "images": len([p for p in files if p.startswith(media_dir)]),
+        "slug": slug,
         "indexUrls": index_urls(slug, meta),
+        "description": str(meta.get("description") or ""),
+        "body": body,
     }
+
+
+def distribution_kit(title: str, description: str, body: str, url: str, deadline: Deadline,
+                     fallback: str = "") -> Dict[str, Any]:
+    """LinkedIn post, 3-tweet X thread and a one-line share, written from the final published text."""
+    try:
+        kit = llm.generate_json(prompts.DISTRIBUTION_SYSTEM, prompts.distribution_prompt(title, description, body),
+                                deadline, max_seconds=50)
+    except llm.LLMError as exc:
+        print(f"[distribution] {exc}")
+        kit = {"linkedin": fallback}
+
+    def fill(text: Any) -> str:
+        return str(text or "").replace("[LINK]", url).strip()
+
+    thread = [fill(t) for t in content.string_list(kit.get("xThread"), limit=4)]
+    if thread and url not in " ".join(thread):
+        thread[-1] = f"{thread[-1]}\n{url}"
+    share = fill(kit.get("share")) or f"{title}\n{url}"
+    if url not in share:
+        share = f"{share} {url}"
+    return {"linkedin": fill(kit.get("linkedin")), "xThread": thread, "share": share}
+
+
+# ---------------------------------------------------------------------------
+# Internal links from older posts to a new one
+# ---------------------------------------------------------------------------
+
+def _strip_links(text: str) -> str:
+    return re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+
+
+def suggest_backlinks(new_slug: str, title: str, description: str, deadline: Deadline) -> List[Dict[str, str]]:
+    """Proposes up to 3 edits that add a link to the new post from older posts. Nothing is changed yet."""
+    new_url = f"/blog/{new_slug}"
+    posts = [p for p in github.existing_posts(limit=30) if p["url"].rstrip("/") != new_url]
+    if not posts:
+        return []
+    try:
+        picks = llm.generate_json(prompts.BACKLINK_PICK_SYSTEM,
+                                  prompts.backlink_pick_prompt(title, description, new_url, posts),
+                                  deadline, max_seconds=30).get("picks")
+    except llm.LLMError as exc:
+        print(f"[backlinks] {exc}")
+        return []
+    by_url = {p["url"].rstrip("/"): p for p in posts}
+    edits: List[Dict[str, str]] = []
+    for url in content.string_list(picks, limit=3):
+        post = by_url.get(url.rstrip("/"))
+        if not post or deadline.remaining() < 60:
+            continue
+        old_slug = post["url"].rstrip("/").rsplit("/", 1)[-1]
+        path = f"content/blog/{old_slug}.md"
+        existing = github.get_file(path)
+        if not existing:
+            continue
+        _, body = content.split_post(existing["text"])
+        if new_url in body:
+            continue  # already links to it
+        try:
+            edit = llm.generate_json(prompts.BACKLINK_EDIT_SYSTEM,
+                                     prompts.backlink_edit_prompt(title, new_url, description, body),
+                                     deadline, max_seconds=35)
+        except llm.LLMError:
+            continue
+        find, replace = str(edit.get("find") or ""), str(edit.get("replace") or "")
+        if edit.get("skip") or not find or body.count(find) != 1 or f"]({new_url})" not in replace:
+            continue
+        if abs(len(_strip_links(replace)) - len(find)) > 60 or find.lstrip().startswith("#"):
+            continue  # too big a rewrite: links should be light touches
+        edits.append({"path": path, "slug": old_slug, "title": post["title"], "find": find, "replace": replace})
+    return edits
+
+
+def apply_backlinks(edits: List[Dict[str, str]], new_title: str) -> Dict[str, List[str]]:
+    """Commits the approved link edits in one commit and mirrors them into each post's Notion page,
+    so a later republish from Notion keeps the link."""
+    files: Dict[str, bytes] = {}
+    applied, notion_missed = [], []
+    for edit in edits:
+        existing = github.get_file(edit["path"])
+        if not existing or existing["text"].count(edit["find"]) != 1:
+            continue
+        files[edit["path"]] = existing["text"].replace(edit["find"], edit["replace"], 1).encode("utf-8")
+        applied.append(edit["title"])
+        notion_id = content.parse_frontmatter(existing["text"]).get("notionId")
+        try:
+            if not notion_id or not notion.replace_text_in_page(str(notion_id), edit["find"], edit["replace"]):
+                notion_missed.append(edit["title"])
+        except RuntimeError:
+            notion_missed.append(edit["title"])
+    if files:
+        github.commit_files(files, f"Link older posts to: {new_title}")
+    return {"applied": applied, "notion_missed": [t for t in notion_missed if t in applied]}
+
+
+# ---------------------------------------------------------------------------
+# Refresh: bring an older post up to date, in place
+# ---------------------------------------------------------------------------
+
+def refresh_post(slug: str, deadline: Deadline, progress) -> Dict[str, Any]:
+    slug = content.slugify(slug)
+    existing = github.get_file(f"content/blog/{slug}.md")
+    if not existing:  # Telegram buttons cap their data at 64 bytes, so long slugs arrive cut short
+        for post in github.existing_posts(limit=60):
+            full = post["url"].rstrip("/").rsplit("/", 1)[-1]
+            if full.startswith(slug):
+                slug, existing = full, github.get_file(f"content/blog/{full}.md")
+                break
+    if not existing:
+        raise RuntimeError(f"No published post at /blog/{slug}.")
+    front, file_body = content.split_post(existing["text"])
+    notion_id = str(front.get("notionId") or "")
+    page_props: Optional[Dict[str, Any]] = None
+    if notion_id:
+        try:
+            page_props = notion.page_props(notion.get_page(notion_id))
+        except RuntimeError:
+            page_props = None
+    body = notion.read_page_markdown(notion_id) if page_props else file_body
+    title = page_props["title"] if page_props else str(front.get("title") or slug)
+
+    progress("🔎 Checking what has changed since this was written...")
+    research = ""
+    try:
+        research = gemini.generate(prompts.REFRESH_RESEARCH_SYSTEM,
+                                   prompts.refresh_research_prompt(title, str(front.get("updatedAt") or front.get("date") or ""), body),
+                                   deadline, search=True, max_seconds=50)["text"]
+    except gemini.GeminiError as exc:
+        print(f"[refresh research] {exc}")
+    if not research:
+        raise RuntimeError("Couldn't research updates right now. Try /refresh again in a bit.")
+
+    progress("✍️ Updating the post...")
+    description = (page_props or {}).get("description") or str(front.get("description") or "")
+    result = llm.generate_json(prompts.REVISER_SYSTEM,
+                               prompts.revise_prompt(title, description, body, prompts.REFRESH_REQUEST + research),
+                               deadline, tier="pro", max_seconds=120, temperature=0.5)
+    new_body = re.sub(r"^#\s+", "## ", str(result.get("bodyMarkdown") or body).strip(), flags=re.MULTILINE)
+    new_title = content.one_line(result.get("title")) or title
+    new_description = content.one_line(result.get("description")) or description
+    columns = {"Description": new_description, "Words": content.word_count(new_body)}
+
+    if page_props:
+        notion.replace_page_body(notion_id, notion.markdown_to_blocks(new_body))
+        notion.update_props(notion_id, title=new_title, status="Draft", extra=columns)
+        page = notion.get_page(notion_id)
+    else:  # hand-written post: bring it into Notion so it can be edited and republished
+        meta = {k: front[k] for k in ("primaryKeyword", "secondaryKeywords", "searchIntent", "cluster",
+                                      "contentType", "tags", "coverImage", "coverAlt") if front.get(k)}
+        meta.update({"description": new_description, "adoptedFrom": slug})
+        page = notion.create_page(new_title, slug, "Draft", notion.markdown_to_blocks(new_body),
+                                  primary_keyword=str(front.get("primaryKeyword") or ""),
+                                  cluster=str(front.get("cluster") or ""), meta=meta, icon="🔄",
+                                  extra={**columns, "Tags": front.get("tags") or []})
+    return {"page": page, "title": new_title, "summary": content.one_line(result.get("changeSummary")),
+            "body": new_body, "meta": {"description": new_description, "primaryKeyword": front.get("primaryKeyword", "")}}
 
 
 def index_urls(slug: str, meta: Dict[str, Any]) -> List[str]:

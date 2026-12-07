@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { NewsletterBox } from "@/components/NewsletterBox";
 import { profile } from "@/data/profile";
 import {
   extractToc,
@@ -94,7 +95,7 @@ export default async function BlogPostPage({
   const toc = extractToc(post.content);
   const showToc = toc.filter((item) => item.level === 2).length >= 3;
   const wasUpdated = Boolean(post.updatedAt && post.updatedAt > post.date);
-  const related = getRelatedPosts(post.slug, post.tags, 2);
+  const related = getRelatedPosts(post.slug, post.tags, 3, post.cluster);
 
   const authorName = post.author || profile.fullName;
   const allKeywords = Array.from(
@@ -237,6 +238,8 @@ export default async function BlogPostPage({
             className="blog-prose"
             dangerouslySetInnerHTML={{ __html: htmlContent }}
           />
+
+          <NewsletterBox source={`/blog/${post.slug}`} />
 
           <aside className="blog-author-box" aria-label="About the author">
             <img

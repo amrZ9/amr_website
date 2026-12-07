@@ -2,6 +2,7 @@
 
 import base64
 import re
+from email.utils import parsedate_to_datetime
 from typing import Any, Dict, List, Optional
 
 import requests
@@ -80,7 +81,13 @@ def existing_posts(limit: int = 40) -> List[Dict[str, str]]:
                 .replace("&apos;", "'").replace("&amp;", "&")
             )
         link = field("link")
+        date = ""
+        try:
+            date = parsedate_to_datetime(field("pubDate")).date().isoformat()
+        except (TypeError, ValueError):
+            pass
         posts.append({
+            "date": date,
             "title": field("title"),
             "url": link.replace(config.SITE_URL, "") or link,
             "description": field("description"),

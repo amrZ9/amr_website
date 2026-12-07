@@ -23,6 +23,8 @@ COMMANDS = [
     {"command": "draft", "description": "Write the article from our conversation"},
     {"command": "revise", "description": "Revise the latest draft"},
     {"command": "drafts", "description": "List unpublished drafts"},
+    {"command": "subscribers", "description": "Newsletter subscribers"},
+    {"command": "refresh", "description": "Update an older post with current facts"},
     {"command": "cancel", "description": "Stop waiting for revision notes"},
     {"command": "status", "description": "Check the bot's setup"},
     {"command": "help", "description": "How Mr. Blog works"},

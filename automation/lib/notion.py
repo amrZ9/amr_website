@@ -563,6 +563,34 @@ def update_props(page_id: str, *, title: Optional[str] = None, status: Optional[
         _request("PATCH", f"/pages/{page_id}", json={"properties": properties})
 
 
+def replace_page_body(page_id: str, blocks: List[Dict[str, Any]]) -> None:
+    """Swap a page's content in place, keeping the page (and its id, which owns the slug)."""
+    for child in list_children(page_id):
+        _request("DELETE", f"/blocks/{child['id']}")
+    _append_blocks(page_id, blocks)
+
+
+TEXT_BLOCKS = ("paragraph", "bulleted_list_item", "numbered_list_item", "quote", "callout",
+               "heading_2", "heading_3", "to_do", "toggle")
+
+
+def replace_text_in_page(page_id: str, find: str, replace: str) -> bool:
+    """Replace the first occurrence of `find` (Markdown) in a text block, keeping formatting."""
+    stack = list_children(page_id)
+    while stack:
+        block = stack.pop(0)
+        kind = block.get("type")
+        if kind in TEXT_BLOCKS:
+            md = rich_to_md(block.get(kind, {}).get("rich_text", []))
+            if find in md:
+                new_md = md.replace(find, replace, 1)
+                _request("PATCH", f"/blocks/{block['id']}", json={kind: {"rich_text": md_inline_to_rich(new_md)}})
+                return True
+        if block.get("has_children") and kind not in ("child_page", "child_database"):
+            stack.extend(list_children(block["id"]))
+    return False
+
+
 def archive_page(page_id: str) -> None:
     _request("PATCH", f"/pages/{page_id}", json={"archived": True})
 
@@ -588,6 +616,28 @@ def recent_drafts(limit: int = 5) -> List[Dict[str, Any]]:
         page_size=limit + 3,
     )
     return [p for p in pages if not page_props(p)["slug"].startswith("_")][:limit]
+
+
+def scheduled_ready(today: str, limit: int = 3) -> List[Dict[str, Any]]:
+    """Ready posts whose Published Date is today or earlier (the content calendar)."""
+    if "Published Date" not in schema():
+        return []
+    return _query(
+        {"and": [
+            {"property": "Status", "select": {"equals": "Ready"}},
+            {"property": "Published Date", "date": {"on_or_before": today}},
+        ]},
+        sorts=[{"property": "Published Date", "direction": "ascending"}],
+        page_size=limit,
+    )
+
+
+def pipeline_counts() -> Dict[str, int]:
+    counts: Dict[str, int] = {}
+    for status in ("Idea", "Draft", "Ready"):
+        pages = _query({"property": "Status", "select": {"equals": status}}, page_size=100)
+        counts[status] = len([p for p in pages if not page_props(p)["slug"].startswith("_")])
+    return counts
 
 
 PRIORITY_RANK = {"High": 0, "Medium": 1, "Low": 2}

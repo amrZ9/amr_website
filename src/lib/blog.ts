@@ -169,13 +169,23 @@ export function getPostBySlug(slug: string): BlogPost | null {
   return readPostFile(filePath, slug);
 }
 
-export function getRelatedPosts(currentSlug: string, tags: string[], limit = 2): BlogPostMeta[] {
-  const all = getAllPosts().filter((p) => p.slug !== currentSlug);
-  const scored = all.map((post) => {
-    const overlap = post.tags.filter((t) => tags.includes(t)).length;
-    return { post, overlap };
-  });
-  scored.sort((a, b) => b.overlap - a.overlap);
+export function getRelatedPosts(
+  currentSlug: string,
+  tags: string[],
+  limit = 3,
+  cluster?: string,
+): BlogPostMeta[] {
+  // Same topic counts most, then shared tags; newer posts win ties.
+  const wanted = new Set(tags.map((t) => t.toLowerCase()));
+  const scored = getAllPosts()
+    .filter((p) => p.slug !== currentSlug)
+    .map((post) => ({
+      post,
+      score:
+        (cluster && post.cluster === cluster ? 3 : 0) +
+        post.tags.filter((t) => wanted.has(t.toLowerCase())).length * 2,
+    }));
+  scored.sort((a, b) => b.score - a.score || b.post.date.localeCompare(a.post.date));
   return scored.slice(0, limit).map((s) => s.post);
 }
 

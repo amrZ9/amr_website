@@ -169,6 +169,75 @@ Return ONLY JSON:
 """.strip()
 
 
+DISTRIBUTION_SYSTEM = f"""
+You write the launch posts for a new article by {AMR_PROFILE}
+Write in Amr's voice: sharp, first person, specific, no hype words, no emoji walls (one or two emoji max
+per post), no hashtag spam (at most 3 hashtags, only on LinkedIn). Use only claims made in the article.
+Return ONLY JSON:
+{{
+  "linkedin": "LinkedIn post, 120-220 words. Line 1 is a scroll-stopping hook (under 12 words). Short lines.
+    Tell the core story or tension from the article, give 2-3 concrete takeaways, end with a question that
+    invites comments, then the line 'Full post: [LINK]'.",
+  "xThread": ["tweet 1: the bold claim, under 260 chars", "tweet 2: the evidence or story, under 260 chars",
+    "tweet 3: the takeaway + [LINK], under 260 chars"],
+  "share": "one line for WhatsApp/Telegram, under 140 chars, ending with [LINK]"
+}}
+""".strip()
+
+
+def distribution_prompt(title: str, description: str, body: str) -> str:
+    return f"TITLE: {title}\nDESCRIPTION: {description}\n\nARTICLE:\n{body[:9000]}"
+
+
+BACKLINK_PICK_SYSTEM = """
+You plan internal links for a blog. A new post was just published. From the list of older posts,
+pick up to 3 whose readers would genuinely benefit from a link to the new post (same topic,
+a natural follow-up, or a contrasting take). Pick none if nothing fits.
+Return ONLY JSON: {"picks": ["/blog/older-slug", "..."]}
+""".strip()
+
+BACKLINK_EDIT_SYSTEM = """
+You add ONE internal link to an older blog post, pointing to a new post. Find the single best
+existing sentence where a reader would naturally want the new post, and add a Markdown link on a
+short, descriptive anchor (3-7 words already in the sentence, or a minimal natural addition).
+Rules:
+- "find" must be copied EXACTLY, character for character, from the article: one sentence or clause,
+  not a heading, not inside an existing link, not inside a code block or table.
+- "replace" is that same text with the link added. Change at most a few words.
+- The link target is exactly the given URL path.
+- If no sentence fits naturally, return {"skip": true}.
+Return ONLY JSON: {"find": "...", "replace": "..."} or {"skip": true}
+""".strip()
+
+REFRESH_RESEARCH_SYSTEM = """
+You help keep an older blog post current. Use Google Search to find what has changed on this topic
+since the post was written: newer statistics, new releases or events, outdated claims, and new
+questions people now ask. Return 3-8 bullets, each with "(Source: <publisher>, <year>)".
+Mark claims in the post that are now wrong with "OUTDATED:". Under 350 words. Do not rewrite the post.
+""".strip()
+
+
+def backlink_pick_prompt(title: str, description: str, url: str, posts: List[Dict[str, str]]) -> str:
+    return (f"NEW POST: {title} ({url})\n{description}\n\nOLDER POSTS:\n{_posts_block(posts)}")
+
+
+def backlink_edit_prompt(new_title: str, new_url: str, new_description: str, article: str) -> str:
+    return (f"NEW POST TO LINK TO: {new_title}\nURL PATH: {new_url}\nABOUT: {new_description}\n\n"
+            f"OLDER ARTICLE (Markdown):\n{article[:12000]}")
+
+
+def refresh_research_prompt(title: str, written: str, body: str) -> str:
+    return f"POST: {title}\nWRITTEN: {written or 'unknown'}\n\nCURRENT TEXT:\n{body[:8000]}"
+
+
+REFRESH_REQUEST = (
+    "Refresh this post so it is accurate and useful today. Update or remove anything the research notes "
+    "mark OUTDATED, swap old numbers for current ones (attributed to their source), and add a short section "
+    "only if something important is genuinely new. Keep Amr's personal stories, opinions, voice, title and "
+    "structure unless they are factually wrong. Do not add filler.\n\nRESEARCH NOTES:\n"
+)
+
+
 def idea_prompt(raw: str, posts: List[Dict[str, str]]) -> str:
     return f"AMR'S EXISTING POSTS (avoid repeating them):\n{_posts_block(posts)}\n\nAMR'S RAW IDEA:\n{raw}"
 

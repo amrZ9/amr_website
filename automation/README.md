@@ -28,8 +28,25 @@ and publishes it to `content/blog/<slug>.md`, which rebuilds amrz9.com.
    the bot pings IndexNow (Bing, Yandex and others); Google picks it up from the sitemap.
    Notion gets the Live URL, Published Date, word count and SEO score.
 
-Commands: `/new`, `/idea <thought>`, `/ideas`, `/draft`, `/revise <changes>`, `/drafts`, `/cancel`,
-`/status`, `/help`.
+5. **Launch.** After publishing you get a ready-to-paste launch kit: a LinkedIn post, a 3-post X
+   thread and a one-line WhatsApp/Telegram share, written from the final text. Then Mr. Blog
+   suggests links from 1-3 older posts to the new one; tap **Add these links** and they go in with
+   one commit (and into those posts' Notion pages, so a republish keeps them).
+6. **Schedule.** Set a draft to **Ready** with a **Published Date** in Notion. A daily job (07:00
+   Cairo) publishes it that morning. On Sundays the same job sends a short check-in: last post,
+   pipeline counts, and your best next idea with a button to start the interview.
+7. **Refresh.** `/refresh` lists your oldest posts. Pick one: Mr. Blog researches what changed,
+   updates the Notion page for review, and republishing shows an "Updated" date.
+8. **Newsletter.** Every post ends with a signup box. Emails are saved in the "📬 Newsletter
+   subscribers" row in Notion and you get a Telegram ping per signup; `/subscribers` lists them.
+   With `BUTTONDOWN_API_KEY` set, signups also go to Buttondown, and each new post becomes a
+   draft newsletter there for you to review and send.
+
+Commands: `/new`, `/idea <thought>`, `/ideas`, `/draft`, `/revise <changes>`, `/drafts`, `/refresh`,
+`/subscribers`, `/cancel`, `/status`, `/help`.
+
+**Owner lock.** If `TELEGRAM_ALLOWED_CHAT_ID` is not set, the first private chat that messages the
+bot becomes its owner (saved in Notion), and every other chat is ignored.
 
 **Models never block you.** The bot asks Google which Gemini models your key can use and picks the
 newest, retries an overloaded model once, then moves to the next one. With an Anthropic key, Claude
@@ -66,7 +83,7 @@ Settings the bot uses (Vercel → Project → Settings → Environment Variables
 ones the first version needed; nothing new is required:
 `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_CHAT_ID`, `GEMINI_API_KEY`, `NOTION_TOKEN`,
 `NOTION_DATABASE_ID`, `GITHUB_TOKEN`, `GITHUB_REPO`, `SITE_URL`.
-If `TELEGRAM_ALLOWED_CHAT_ID` is missing, send `/start` and the bot replies with your chat id.
+`TELEGRAM_ALLOWED_CHAT_ID` is optional (see Owner lock above).
 
 Optional: `ANTHROPIC_API_KEY` makes Claude the writer and editor (`CLAUDE_MODEL`, default
 `claude-opus-5-5`; `CLAUDE_EFFORT`, default `medium`; `CLAUDE_FAST_MODEL`, default `claude-haiku-5-5`,

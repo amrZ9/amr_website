@@ -50,6 +50,13 @@ CLAUDE_FAST_MODEL = _env("CLAUDE_FAST_MODEL", "claude-haiku-5-5")
 # low | medium | high | xhigh | max: how hard Claude thinks before writing.
 CLAUDE_EFFORT = _env("CLAUDE_EFFORT", "medium")
 
+# Optional: with a Buttondown API key, new subscribers are also added to Buttondown and each
+# published post becomes a draft newsletter there (you review and send it).
+BUTTONDOWN_API_KEY = _env("BUTTONDOWN_API_KEY")
+
+# Optional: Vercel sends "Authorization: Bearer <CRON_SECRET>" on cron calls when this is set.
+CRON_SECRET = _env("CRON_SECRET")
+
 # IndexNow: tells Bing, Yandex, Seznam and others about new posts right after publishing.
 INDEXNOW_KEY = _env("INDEXNOW_KEY", "4bc422af65db198d3efe432978d8b375")
 # Use Google Search grounding to gather facts before drafting ("0" to disable).

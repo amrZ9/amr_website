@@ -57,6 +57,13 @@ def parse_frontmatter(markdown_file: str) -> Dict[str, Any]:
     return data
 
 
+def split_post(markdown_file: str) -> tuple:
+    """(frontmatter dict, body markdown) of a post file."""
+    match = FRONTMATTER_RE.match(markdown_file or "")
+    body = markdown_file[match.end():] if match else (markdown_file or "")
+    return parse_frontmatter(markdown_file), body.strip()
+
+
 def build_post_file(
     title: str,
     meta: Dict[str, Any],

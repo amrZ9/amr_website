@@ -24,6 +24,12 @@ export default function PrivacyPage() {
         solely to respond to your inquiry.
       </p>
       <p>
+        If you subscribe to the blog newsletter, your email address is stored
+        privately and used only to send you new posts. You can unsubscribe at any time
+        from any newsletter email, or by writing to{" "}
+        {profile.email}.
+      </p>
+      <p>
         <Link href="/">← Back to home</Link>
       </p>
     </main>
