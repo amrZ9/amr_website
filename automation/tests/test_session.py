@@ -74,14 +74,14 @@ class SessionTests(unittest.TestCase):
 class InterviewPromptTests(unittest.TestCase):
     def test_modes(self):
         open_p = prompts.interview_prompt("", "", [], 0)
-        self.assertIn("Open the interview", open_p)
+        self.assertIn("Say what you actually think about it", open_p)
         reply_p = prompts.interview_prompt("**Mr. Blog:** q\n\n**Amr:** my answer", "", [], 1)
         self.assertIn("Reply now to Amr's latest message", reply_p)
         resume_p = prompts.interview_prompt("**Amr:** a\n\n**Mr. Blog:** q", "", [], 1)
         self.assertIn("back to continue", resume_p)
 
     def test_interviewer_asks_one_question_and_avoids_flattery(self):
-        self.assertIn("exactly ONE question", prompts.INTERVIEWER_SYSTEM)
+        self.assertIn("at most ONE question", prompts.INTERVIEWER_SYSTEM)
         self.assertIn("Never open with praise", prompts.INTERVIEWER_SYSTEM)
 
 

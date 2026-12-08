@@ -129,3 +129,15 @@ class LearningTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OpinionTests(unittest.TestCase):
+    def test_mr_blog_gives_his_own_view(self):
+        system = prompts.INTERVIEWER_SYSTEM
+        self.assertIn("Say what you actually think, first", system)
+        self.assertIn("never answer his question with a\n  question", system)
+        self.assertNotIn("Then ask exactly ONE question", system)
+        opening = prompts.interview_prompt("", "", [], 0)
+        self.assertIn("Say what you actually think about it", opening)
+        asked = prompts.interview_prompt("", "what do you think of Doomsday vs Dune?", [], 0)
+        self.assertIn("give your real opinion in full", asked)
