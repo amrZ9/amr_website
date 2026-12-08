@@ -204,11 +204,16 @@ class GeminiModelTests(unittest.TestCase):
             "candidates": [{"content": {"parts": [{"text": "hi"}]}}]}})
         with mock.patch.object(gemini, "_DISCOVERED", {"flash": ["gemini-3.8-flash"], "pro": []}), \
              mock.patch.object(gemini, "_DEAD", set()), \
+             mock.patch.object(gemini, "_EXHAUSTED", {}), \
              mock.patch.object(gemini.config, "GEMINI_MODEL", ""), \
              mock.patch.object(gemini.time, "sleep") as sleep, \
              mock.patch.object(gemini.requests, "post", side_effect=[daily, good]) as post:
             result = gemini.generate("s", "u", Deadline(200))
-            self.assertIn(post.call_args_list[0].args[0].split("/models/")[1].split(":")[0], gemini._DEAD)
+            self.assertIn(post.call_args_list[0].args[0].split("/models/")[1].split(":")[0], gemini._EXHAUSTED)
+            with mock.patch.object(gemini, "_models", return_value=[]):
+                with self.assertRaises(gemini.GeminiError) as err:
+                    gemini.generate("s", "u", Deadline(200))
+            self.assertIn("resets at midnight", gemini.friendly(err.exception))
         self.assertEqual(result["text"], "hi")
         self.assertEqual(post.call_count, 2)
         sleep.assert_not_called()

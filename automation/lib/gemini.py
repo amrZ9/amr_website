@@ -27,6 +27,17 @@ class GeminiError(RuntimeError):
 _DISCOVERED: Optional[Dict[str, List[str]]] = None
 # Models this key cannot use (404 / "no longer available"): skipped for the life of the instance.
 _DEAD: set = set()
+# Models whose daily free quota ran out: name -> when. Skipped for an hour, then tried again.
+_EXHAUSTED: Dict[str, float] = {}
+EXHAUSTED_FOR_SECONDS = 3600
+
+
+def _exhausted(name: str) -> bool:
+    when = _EXHAUSTED.get(name)
+    if when and time.time() - when < EXHAUSTED_FOR_SECONDS:
+        return True
+    _EXHAUSTED.pop(name, None)
+    return False
 
 
 def _version_key(name: str) -> Tuple[float, int]:
@@ -78,7 +89,7 @@ def _models(primary: Optional[str], tier: str) -> List[str]:
     candidates = [primary, *configured, *found[tier][:2], *found[other][:2], *config.GEMINI_FALLBACK_MODELS]
     ordered: List[str] = []
     for model in candidates:
-        if model and model not in ordered and model not in _DEAD:
+        if model and model not in ordered and model not in _DEAD and not _exhausted(model):
             ordered.append(model)
     return ordered[:6]
 
@@ -121,7 +132,10 @@ def generate(
     last_error = "no model available"
 
     attempts = 0
-    for name in _models(model, tier):
+    names = _models(model, tier)
+    if not names and _EXHAUSTED:
+        raise GeminiError("All Gemini models failed. Last error: 429 daily quota")
+    for name in names:
         if attempts >= 9:
             break
         resp = None
@@ -152,7 +166,7 @@ def generate(
             # quota will not come back for hours, so skip that model for the rest of this run.
             daily = "perday" in resp.text.lower().replace("_", "")
             if daily:
-                _DEAD.add(name)
+                _EXHAUSTED[name] = time.time()
             last_error = f"{name} → 429 {'daily quota' if daily else 'rate limit'}"
             print(f"[gemini] {last_error}: {resp.text[:300]}")
             continue
