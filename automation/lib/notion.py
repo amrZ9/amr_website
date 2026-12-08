@@ -591,6 +591,10 @@ def replace_text_in_page(page_id: str, find: str, replace: str) -> bool:
     return False
 
 
+def set_cover(page_id: str, url: str) -> None:
+    _request("PATCH", f"/pages/{page_id}", json={"cover": {"type": "external", "external": {"url": url}}})
+
+
 def archive_page(page_id: str) -> None:
     _request("PATCH", f"/pages/{page_id}", json={"archived": True})
 

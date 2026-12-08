@@ -71,6 +71,7 @@ def _clean_draft(draft: Dict[str, Any]) -> Dict[str, Any]:
     draft["primaryKeyword"] = content.one_line(draft.get("primaryKeyword"))
     draft["secondaryKeywords"] = content.string_list(draft.get("secondaryKeywords"), limit=6)
     draft["tags"] = content.string_list(draft.get("tags"), limit=5)
+    draft["imageQueries"] = content.string_list(draft.get("imageQueries"), limit=3)
     draft["titleOptions"] = [
         t for t in content.string_list(draft.get("titleOptions"), limit=3) if t.lower() != title.lower()
     ][:2]
@@ -153,7 +154,7 @@ def run_draft_pipeline(transcript: str, deadline: Deadline, progress) -> Dict[st
 def draft_meta(draft: Dict[str, Any]) -> Dict[str, Any]:
     keys = (
         "description", "primaryKeyword", "secondaryKeywords", "searchIntent", "cluster",
-        "contentType", "tags", "socialPost", "titleOptions",
+        "contentType", "tags", "socialPost", "titleOptions", "imageQueries",
     )
     meta = {k: draft.get(k) for k in keys if draft.get(k) not in (None, "", [])}
     if draft.get("sources"):

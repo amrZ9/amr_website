@@ -15,18 +15,25 @@ from typing import Any, Dict, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import claude, config, content, gemini, notion, prompts, seo_tools, session, setup, subscribers, writer  # noqa: E402
-from lib.tg import Deadline, answer_callback, download_file, esc, send, typing  # noqa: E402
+from lib import claude, config, content, gemini, notion, photos, prompts, seo_tools, session, setup, subscribers, writer  # noqa: E402
+from lib.tg import Deadline, answer_callback, download_file, esc, send, send_photo, typing  # noqa: E402
 
-MAIN_BUTTONS = [[("✍️ Draft Article", "draft_now"), ("🆕 New Topic", "new_topic")]]
+MAIN_BUTTONS = [[("✍️ Draft Article", "draft_now"), ("🆕 New Topic", "new_topic")],
+                [("📋 Paste notes", "paste")]]
+NOTES_DONE = [[("✅ Done, reply to it", "notes_done")]]
+LONG_PASTE_CHARS = 3500  # Telegram splits messages at 4096 characters: this is a paste
+NOTE_CHUNK = 3000
+MAX_NOTES_CHARS = 60000
 
 HELP_TEXT = (
     "<b>Mr. Blog</b>: I interview you, then write the post in your voice.\n\n"
     "1. Send a topic as text or a <b>voice note</b> (or pick a saved idea with /ideas). "
-    "I'll ask sharp follow-ups.\n"
+    "I'll ask sharp follow-ups. Photos, screenshots and PDFs work too.\n"
+    "   Talked it over with another AI? Tap <b>📋 Paste notes</b> and paste it all (or send a .txt file).\n"
     "2. Tap <b>✍️ Draft Article</b> when you've said enough. I research, write, and edit it, "
     "then save it to Notion with an SEO check.\n"
-    "3. Edit in Notion if you like, tap <b>✏️ Revise</b> to ask for changes, or pick another title.\n"
+    "3. Edit in Notion if you like, or use the buttons: <b>✏️ Revise</b> (your changes), <b>🔄 Rewrite</b> "
+    "(from scratch), <b>📏 Longer</b> (deeper version), <b>🖼 Photos</b> (pick a cover).\n"
     "4. Tap <b>🚀 Publish</b>, confirm, and it goes live on amrz9.com.\n\n"
     "<b>Commands</b>\n"
     "/new: start a fresh topic\n"
@@ -50,7 +57,7 @@ HELP_TEXT = (
 
 def draft_buttons(page_id: str, title_options: Optional[list] = None):
     rows = [[("🚀 Publish", f"publish:{page_id}"), ("✏️ Revise", f"revise:{page_id}")],
-            [("🔄 Rewrite", f"rw:{page_id}"), ("📏 Longer", f"long:{page_id}")]]
+            [("🔄 Rewrite", f"rw:{page_id}"), ("📏 Longer", f"long:{page_id}"), ("🖼 Photos", f"ph:{page_id}")]]
     for idx, option in enumerate((title_options or [])[:2]):
         label = option if len(option) <= 40 else option[:38] + "…"
         rows.append([(f"🔤 {label}", f"t:{idx}:{page_id}")])
@@ -148,6 +155,7 @@ def do_draft(chat_id: int, state: notion.BotState, deadline: Deadline) -> None:
     interview_url = session.detach(state, drafted=True)
     state.set("currentDraft", page["id"])
     send_draft_summary(chat_id, draft, page, interview_url)
+    offer_photos(chat_id, page["id"], draft, state, deadline)
 
 
 def do_new_topic(chat_id: int, state: notion.BotState) -> None:
@@ -164,8 +172,77 @@ def do_rewrite(chat_id: int, page_id: str, state: notion.BotState, deadline: Dea
     if result["mode"] == "pipeline":
         state.set("currentDraft", result["page"]["id"])
         send_draft_summary(chat_id, result["draft"], result["page"])
+        offer_photos(chat_id, result["page"]["id"], result["draft"], state, deadline)
         return
     show_revision(chat_id, result, state, "🔄 <b>Rewritten:</b>")
+
+
+def offer_photos(chat_id: int, page_id: str, draft: Optional[Dict[str, Any]], state: notion.BotState,
+                 deadline: Deadline) -> None:
+    """Find free, properly licensed cover photos and let Amr pick one with a tap."""
+    if deadline.remaining() < 25:
+        send(chat_id, "🖼 Tap <b>🖼 Photos</b> on the draft when you want me to find a cover photo.")
+        return
+    if draft is None:
+        props = notion.page_props(notion.get_page(page_id))
+        draft = {**props["meta"], "title": props["title"], "primaryKeyword": props["primaryKeyword"]}
+    queries = list(draft.get("imageQueries") or []) + [draft.get("primaryKeyword") or "", draft.get("title") or ""]
+    found = photos.search(queries)
+    if not found:
+        send(chat_id, "🖼 I couldn't find a free photo that fits. You can add your own as the page cover in Notion.")
+        return
+    state.set("photos", {"page": page_id, "items": found})
+    send(chat_id, "🖼 <b>Cover photo options</b> (free to use, credit is added for you). Tap one:")
+    for idx, photo in enumerate(found):
+        caption = f"{esc(photo['title'])}\n<i>{esc(photo['creator'] or 'unknown')} · {esc(photo['license'])}</i>"
+        if not send_photo(chat_id, photo["thumb"], caption, [[("✅ Use as cover", f"cv:{idx}")]]):
+            send(chat_id, f'{caption}\n<a href="{esc(photo["source"])}">see photo</a>', [[("✅ Use as cover", f"cv:{idx}")]])
+
+
+def do_choose_cover(chat_id: int, idx: int, state: notion.BotState) -> None:
+    choice = state.get("photos") or {}
+    items = choice.get("items") or []
+    if idx >= len(items) or not choice.get("page"):
+        send(chat_id, "Those photo options expired. Tap 🖼 Photos on the draft to search again.")
+        return
+    page_id, photo = choice["page"], items[idx]
+    notion.set_cover(page_id, photo["url"])
+    credit = photos.credit_line(photo)
+    previous = choice.get("credit")
+    if not (previous and notion.replace_text_in_page(page_id, previous, credit)):
+        notion.append_markdown(page_id, credit)
+    state.set("photos", {**choice, "credit": credit})
+    send(chat_id, "✅ Cover set in Notion. The photo credit its license asks for is at the end of the post.",
+         draft_buttons(page_id))
+
+
+def do_start_paste(chat_id: int, state: notion.BotState) -> None:
+    state.set("awaitingNotes", 0)
+    send(chat_id, "📋 Paste away: chats with other AIs, articles, notes. Send as many messages as you like "
+                  "(Telegram splitting a long paste is fine) or a .txt file. Tap ✅ Done when you've sent it all "
+                  "and I'll respond to the whole thing.", NOTES_DONE)
+
+
+def save_notes(chat_id: int, text: str, state: notion.BotState) -> None:
+    text = text.strip()[:MAX_NOTES_CHARS]
+    chunks = [text[i:i + NOTE_CHUNK] for i in range(0, len(text), NOTE_CHUNK)]
+    session.add(state, [("Amr (pasted notes)", chunk) for chunk in chunks])
+    count = int(state.get("awaitingNotes") or 0) + 1
+    state.set("awaitingNotes", count)
+    send(chat_id, f"📥 Got it ({count} {'part' if count == 1 else 'parts'}, saved in Notion). Send more, or tap Done.",
+         NOTES_DONE)
+
+
+def do_notes_done(chat_id: int, state: notion.BotState, deadline: Deadline) -> None:
+    count = state.get("awaitingNotes")
+    state.data.pop("awaitingNotes", None)
+    state.save()
+    if not count:
+        send(chat_id, "Nothing was pasted. Send me your thoughts any time.", MAIN_BUTTONS)
+        return
+    typing(chat_id)
+    _, transcript = session.current(state)
+    reply_to_latest(chat_id, transcript, state, deadline)
 
 
 def do_longer(chat_id: int, page_id: str, state: notion.BotState, deadline: Deadline) -> None:
@@ -421,6 +498,14 @@ def handle_callback(cb: Dict[str, Any], state: notion.BotState, deadline: Deadli
         do_new_topic(chat_id, state)
     elif data == "retry":
         do_retry(chat_id, state, deadline)
+    elif data == "paste":
+        do_start_paste(chat_id, state)
+    elif data == "notes_done":
+        do_notes_done(chat_id, state, deadline)
+    elif data.startswith("ph:"):
+        offer_photos(chat_id, data.split(":", 1)[1], None, state, deadline)
+    elif data.startswith("cv:"):
+        do_choose_cover(chat_id, int(data.split(":", 1)[1]), state)
     elif data.startswith("publish:"):
         page_id = data.split(":", 1)[1]
         props = notion.page_props(notion.get_page(page_id))
@@ -465,10 +550,12 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
     text = (msg.get("text") or msg.get("caption") or "").strip()
     command, _, arg = text.partition(" ")
     command = command.split("@")[0].lower()
-    if command.startswith("/") and (state.get("awaitingIdea") or state.get("awaitingRevision")):
-        # A new command cancels any half-finished /idea or revision request.
+    if command.startswith("/") and (state.get("awaitingIdea") or state.get("awaitingRevision")
+                                    or state.get("awaitingNotes") is not None):
+        # A new command cancels any half-finished /idea, revision or paste.
         state.data.pop("awaitingIdea", None)
         state.data.pop("awaitingRevision", None)
+        state.data.pop("awaitingNotes", None)
         state.save()
 
     if command in ("/start", "/help"):
@@ -509,7 +596,7 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
     if command == "/cancel":
         state.data.pop("awaitingIdea", None)
         state.set("awaitingRevision", None)
-        send(chat_id, "OK. Back to interview mode.")
+        send(chat_id, "OK. Back to interview mode.", MAIN_BUTTONS)
         return
     if command == "/revise":
         target = state.get("currentDraft")
@@ -523,6 +610,27 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
         return
 
     attachment = incoming_attachment(msg)
+    pasting = state.get("awaitingNotes") is not None
+    if attachment and attachment != "unsupported" and attachment["kind"] == "text":
+        if not pasting:
+            state.set("awaitingNotes", 0)
+        data, _ = download_file(attachment["file_id"])
+        save_notes(chat_id, data.decode("utf-8", errors="replace"), state)
+        return
+    if pasting and text and not attachment:
+        save_notes(chat_id, text, state)
+        return
+    if pasting:
+        send(chat_id, "I'm collecting pasted text right now. Tap ✅ Done first, then send that.", NOTES_DONE)
+        return
+    if text and not voice and not attachment and len(text) >= LONG_PASTE_CHARS \
+            and not (state.get("awaitingIdea") or state.get("awaitingRevision")):
+        # Long text is almost always a paste, and Telegram may have split it: collect, then reply once.
+        state.set("awaitingNotes", 0)
+        save_notes(chat_id, text, state)
+        send(chat_id, "📋 That looks like a long paste, so I'll wait. If Telegram split it, the rest will be "
+                      "added too. Tap ✅ Done when it's all in.", NOTES_DONE)
+        return
     if attachment == "unsupported":
         send(chat_id, "I can read photos, screenshots and PDFs. Send it as one of those, or paste the text.")
         return
@@ -566,12 +674,16 @@ def incoming_attachment(msg: Dict[str, Any]):
     if not doc:
         return None
     mime = str(doc.get("mime_type") or "")
+    name = str(doc.get("file_name") or "").lower()
+    if (mime in ("text/plain", "text/markdown") or name.endswith((".txt", ".md"))) \
+            and int(doc.get("file_size") or 0) <= 2 * 1024 * 1024:
+        return {"kind": "text", "file_id": doc["file_id"], "name": doc.get("file_name") or "notes.txt"}
     if (mime.startswith("image/") or mime == "application/pdf") and int(doc.get("file_size") or 0) <= MAX_ATTACHMENT_BYTES:
         return {"kind": "document", "file_id": doc["file_id"], "name": doc.get("file_name") or "file", "mime": mime}
     return "unsupported"
 
 
-RETRYABLE = ("draft_now", "idea:", "rf:", "go:", "retry", "rw:", "long:")
+RETRYABLE = ("draft_now", "idea:", "rf:", "go:", "retry", "rw:", "long:", "notes_done", "ph:")
 
 
 def failure_message(update: Dict[str, Any], exc: Exception):

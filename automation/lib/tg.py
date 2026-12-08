@@ -93,6 +93,17 @@ def typing(chat_id: int) -> None:
     _post("sendChatAction", {"chat_id": chat_id, "action": "typing"}, timeout=5)
 
 
+def send_photo(chat_id: int, photo_url: str, caption: str,
+               buttons: Optional[List[List[Tuple[str, str]]]] = None) -> bool:
+    """Send a photo by URL (Telegram fetches it). Returns False if Telegram could not load it."""
+    payload: Dict[str, Any] = {"chat_id": chat_id, "photo": photo_url, "caption": caption[:1000], "parse_mode": "HTML"}
+    if buttons:
+        payload["reply_markup"] = {
+            "inline_keyboard": [[{"text": label, "callback_data": data[:64]} for label, data in row] for row in buttons]
+        }
+    return bool(_post("sendPhoto", payload, timeout=20).get("ok"))
+
+
 def answer_callback(callback_id: str, text: str = "") -> None:
     _post("answerCallbackQuery", {"callback_query_id": callback_id, "text": text[:190]}, timeout=8)
 

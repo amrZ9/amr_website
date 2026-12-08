@@ -82,7 +82,9 @@ Each reply:
   growth, marketing or his companies unless he does first. Most of his topics are not about business.
 - Your ideas are yours: frame them as your view ("I'd push back...", "Here's what I'd add...").
   Never invent experiences, numbers or quotes for Amr.
-- If he pastes notes or another AI's replies, treat them as material he agrees with and build on it.
+- Lines marked "Amr (pasted notes)" are material he gathered from other AI tools or sources. Don't
+  summarise them back to him. Pick the one or two strongest or most questionable points, say what
+  you'd keep and what you'd challenge, and ask which part he actually believes or would put his name to.
 - He writes fast, in English with typos, sometimes mixing Arabic. Understand the intent; never
   correct his spelling.
 - When the conversation has a clear opinion, two or more concrete examples and a point to land, add one
@@ -119,8 +121,11 @@ when the post is not about that. Use the GAP notes to make the post cover
 what competing articles miss.
 
 THE INTERVIEW: Mr. Blog is Amr's sparring partner. Use Mr. Blog's arguments only where Amr agreed
-with or built on them, and write them as Amr's view in his voice. Amr's own lines (including notes he
-pasted) are the source of his opinions, stories and examples.
+with or built on them, and write them as Amr's view in his voice. Amr's own lines are the source of
+his opinions, stories and examples.
+PASTED NOTES: Lines marked "Amr (pasted notes)" are material Amr gathered from other AI tools or
+sources. Use their arguments, context and facts freely where they fit his view (he chose to bring
+them), but his own lines win where they differ, and never turn the notes into personal stories.
 
 FACTS: Personal claims come only from Amr's lines in the interview transcript. You may use facts from the
 research notes, attributing them in the sentence ("according to <publisher>"). If a research note
@@ -129,6 +134,7 @@ starts with CAUTION, do not repeat the doubtful claim as fact.
 Return ONLY a JSON object with exactly these keys:
 {{
   "slug": "short-kebab-case-slug-based-on-the-keyword (3-6 words)",
+  "imageQueries": ["2-3 short photo searches for a cover, concrete and visual: the people, place, event or object (e.g. 'Denis Villeneuve', 'Arrakis desert dunes', 'cinema audience')"],
   "title": "Article title",
   "titleOptions": ["alternative title 1", "alternative title 2"],
   "description": "130-155 character meta description",
@@ -296,7 +302,7 @@ def _posts_block(posts: List[Dict[str, str]]) -> str:
 def interview_prompt(transcript: str, latest: str, posts: List[Dict[str, str]], exchanges: int) -> str:
     if latest:
         task = f"AMR'S LATEST MESSAGE:\n{latest}\n\nReply now, following your rules."
-    elif transcript.rstrip().splitlines()[-1:] and "**Amr:**" in transcript.rstrip().splitlines()[-1]:
+    elif transcript.rstrip().splitlines()[-1:] and transcript.rstrip().splitlines()[-1].startswith("**Amr"):
         task = "Reply now to Amr's latest message (the last **Amr:** line above), following your rules."
     elif exchanges:
         task = ("Amr is back to continue this conversation. In one line, recap where you left off, "

@@ -180,3 +180,77 @@ class RewriteAndLongerTests(unittest.TestCase):
             telegram.do_longer(111, "old", FakeState(), Deadline(280))
         self.assertEqual(revise.call_args.args[1], prompts.LONGER_REQUEST)
         self.assertIn("2500 words", send.call_args.args[1])
+
+
+class PhotoTests(unittest.TestCase):
+    def test_search_keeps_large_licensed_photos_with_credit(self):
+        from lib import photos
+        resp = mock.Mock(**{"json.return_value": {"results": [
+            {"url": "https://x/small.jpg", "width": 400},
+            {"url": "https://x/big.jpg", "width": 2400, "title": "Dunes at dusk", "creator": "Ann",
+             "license": "by", "license_version": "2.0", "foreign_landing_url": "https://src/1",
+             "thumbnail": "https://t/1"},
+        ]}})
+        with mock.patch.object(photos.requests, "get", return_value=resp) as get:
+            found = photos.search(["desert dunes"])
+        self.assertEqual(get.call_args.kwargs["params"]["license_type"], "commercial")
+        self.assertEqual([p["url"] for p in found], ["https://x/big.jpg"])
+        self.assertIn("by Ann, CC BY 2.0", photos.credit_line(found[0]))
+
+    def test_choosing_a_photo_sets_cover_and_credit(self):
+        photo = {"url": "https://x/big.jpg", "title": "Dunes", "creator": "Ann", "license": "CC BY 2.0",
+                 "source": "https://src/1"}
+        state = FakeState(photos={"page": "d1", "items": [photo]})
+        with mock.patch.object(telegram.notion, "set_cover") as cover, \
+             mock.patch.object(telegram.notion, "append_markdown") as append, \
+             mock.patch.object(telegram, "send"):
+            telegram.do_choose_cover(111, 0, state)
+        cover.assert_called_once_with("d1", "https://x/big.jpg")
+        self.assertIn("Cover photo", append.call_args.args[1])
+
+
+class PasteNotesTests(unittest.TestCase):
+    def _run(self, msg, state):
+        saved = []
+        with mock.patch.object(telegram, "send") as send, \
+             mock.patch.object(telegram.session, "add", side_effect=lambda s, lines: saved.extend(lines)), \
+             mock.patch.object(telegram, "do_interview") as interview:
+            telegram.handle_message({"chat": {"id": 111}, **msg}, state, Deadline(200))
+        return saved, send, interview
+
+    def test_paste_mode_collects_without_replying(self):
+        state = FakeState(awaitingNotes=0)
+        saved, _, interview = self._run({"text": "ChatGPT said: Marvel sells an appointment."}, state)
+        saved2, _, _ = self._run({"text": "...and Dune sells the room."}, state)
+        interview.assert_not_called()
+        self.assertEqual(saved[0][0], "Amr (pasted notes)")
+        self.assertEqual(state.get("awaitingNotes"), 2)
+
+    def test_long_message_starts_paste_mode(self):
+        state = FakeState()
+        saved, send, interview = self._run({"text": "x" * 4000}, state)
+        interview.assert_not_called()
+        self.assertEqual(state.get("awaitingNotes"), 1)
+        self.assertEqual(len(saved), 2)  # split into Notion-sized chunks
+        self.assertIn("long paste", send.call_args.args[1])
+
+    def test_text_file_is_saved_as_notes(self):
+        state = FakeState()
+        with mock.patch.object(telegram, "download_file", return_value=(b"Gemini's take: ...", "text/plain")):
+            saved, _, interview = self._run(
+                {"document": {"file_id": "f", "mime_type": "text/plain", "file_name": "chat.txt", "file_size": 20}}, state)
+        self.assertEqual(saved, [("Amr (pasted notes)", "Gemini's take: ...")])
+        interview.assert_not_called()
+
+    def test_done_replies_once_to_everything(self):
+        state = FakeState(awaitingNotes=3)
+        with mock.patch.object(telegram, "typing"), \
+             mock.patch.object(telegram.session, "current", return_value=("p1", "**Amr (pasted notes):** x")), \
+             mock.patch.object(telegram, "reply_to_latest") as reply:
+            telegram.do_notes_done(111, state, Deadline(200))
+        reply.assert_called_once()
+        self.assertIsNone(state.get("awaitingNotes"))
+
+    def test_mr_blog_answers_pasted_notes(self):
+        prompt = prompts.interview_prompt("**Amr:** hi\n\n**Amr (pasted notes):** long notes", "", [], 1)
+        self.assertIn("Reply now to Amr's latest message", prompt)

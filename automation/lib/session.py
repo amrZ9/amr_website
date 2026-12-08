@@ -42,7 +42,7 @@ def add(state: notion.BotState, lines: Lines) -> str:
     if page_id:
         notion.append_lines(page_id, lines)
         return page_id
-    first = next((text for speaker, text in lines if speaker == "Amr"), "")
+    first = next((text for speaker, text in lines if speaker.startswith("Amr")), "")
     blocks = notion.markdown_to_blocks("## Interview") + notion.speaker_blocks(lines)
     page = notion.create_page(_title_from(first), "", "Idea", blocks, icon="🎙",
                               extra={"Priority": "Medium"})
