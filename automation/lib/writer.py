@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 
-from lib import config, content, gemini, github, llm, notion, prompts, seo_tools
+from lib import config, content, gemini, github, guide, llm, notion, prompts, seo_tools
 from lib.tg import Deadline
 
 
@@ -81,9 +81,76 @@ def _clean_draft(draft: Dict[str, Any]) -> Dict[str, Any]:
     return draft
 
 
-def _failed_checks(draft: Dict[str, Any]) -> List[str]:
+def _failed_checks(draft: Dict[str, Any], guide_md: str = "") -> List[str]:
     report = content.seo_report(draft["title"], draft, draft["bodyMarkdown"])
-    return [item["label"] for item in report if not item["ok"]]
+    failed = [item["label"] for item in report if not item["ok"]]
+    for phrase in guide.banned_hits(draft["bodyMarkdown"], guide_md):
+        failed.append(f'Uses a banned phrase: "{phrase}" (rewrite that sentence)')
+    if re.search(r"^##\s+Key takeaways", draft["bodyMarkdown"], flags=re.MULTILINE | re.IGNORECASE):
+        failed.append("Has a Key takeaways box: replace it with a real payoff paragraph")
+    return failed
+
+
+# ---------------------------------------------------------------------------
+# The brief: everything gathered, distilled to one screen before any writing
+# ---------------------------------------------------------------------------
+
+BRIEF_HEADING = "## Brief"
+RESEARCH_HEADING = "## Research notes"
+
+
+def last_section(md: str, heading: str) -> str:
+    """Text under the LAST occurrence of a ## heading (the brief can be redone)."""
+    parts = re.split(rf"^{re.escape(heading)}\s*$", md, flags=re.MULTILINE)
+    if len(parts) < 2:
+        return ""
+    return re.split(r"^## ", parts[-1], maxsplit=1, flags=re.MULTILINE)[0].strip()
+
+
+def research_topic(material: str, deadline: Deadline) -> Tuple[str, List[Dict[str, str]]]:
+    if not config.RESEARCH_ENABLED or deadline.remaining() < 120:
+        return "", []
+    try:
+        result = gemini.generate(
+            prompts.RESEARCH_SYSTEM, prompts.research_prompt(material), deadline, search=True, max_seconds=45,
+        )
+        return result["text"], result["sources"]
+    except gemini.GeminiError as exc:
+        print(f"[research] skipped: {exc}")
+        return "", []
+
+
+def make_brief(material: str, deadline: Deadline, research: Optional[str] = None) -> Dict[str, Any]:
+    """Returns {"brief": dict, "research": str}. Research runs only when not given."""
+    if research is None:
+        research, _ = research_topic(material, deadline)
+    guide_md, _ = guide.load()
+    brief = llm.generate_json(
+        prompts.BRIEF_SYSTEM, prompts.brief_prompt(material, research, guide_md), deadline,
+        tier="pro", max_seconds=90, temperature=0.5,
+    )
+    return {"brief": brief, "research": research}
+
+
+def brief_markdown(brief: Dict[str, Any]) -> str:
+    def items(key: str) -> str:
+        return "\n".join(f"- {content.one_line(x)}" for x in content.string_list(brief.get(key), limit=6))
+
+    lines = [f"**The take:** {content.one_line(brief.get('take'))}"]
+    for key, label in (("whyNow", "Why now"), ("personalThread", "Your personal thread"),
+                       ("newcomers", "For newcomers"), ("freshAngle", "Fresh angle"),
+                       ("otherSide", "The other side"), ("payoff", "The payoff")):
+        if content.one_line(brief.get(key)):
+            lines.append(f"**{label}:** {content.one_line(brief.get(key))}")
+    if items("bestMaterial"):
+        lines += ["**Best material:**", items("bestMaterial")]
+    if items("alreadySaid"):
+        lines += ["**Already said everywhere (keep short):**", items("alreadySaid")]
+    if items("titles"):
+        lines += ["**Title ideas:**", items("titles")]
+    if content.one_line(brief.get("missing")):
+        lines.append(f"**⚠️ Weak spot:** {content.one_line(brief.get('missing'))}")
+    return "\n".join(lines)
 
 
 def seo_score(draft: Dict[str, Any]) -> float:
@@ -104,15 +171,19 @@ def research_keywords(transcript: str, deadline: Deadline) -> List[str]:
 
 
 def run_draft_pipeline(transcript: str, deadline: Deadline, progress) -> Dict[str, Any]:
+    """Writes from the topic page. Uses the brief and research saved on it when there is one."""
     posts = github.existing_posts()
+    guide_md, _ = guide.load()
+    brief_md = last_section(transcript, BRIEF_HEADING)
+    saved_research = last_section(transcript, RESEARCH_HEADING)
 
     keywords: List[str] = []
     if deadline.remaining() > 220:
         progress("🔑 Finding what people actually search for...")
         keywords = research_keywords(transcript, deadline)
 
-    research, sources = "", []
-    if config.RESEARCH_ENABLED and deadline.remaining() > 200:
+    research, sources = saved_research, []
+    if not research and config.RESEARCH_ENABLED and deadline.remaining() > 200:
         progress("🔎 Researching facts to back up your points...")
         try:
             result = gemini.generate(
@@ -125,7 +196,8 @@ def run_draft_pipeline(transcript: str, deadline: Deadline, progress) -> Dict[st
 
     progress("✍️ Writing the draft in your voice...")
     draft = _clean_draft(llm.generate_json(
-        prompts.WRITER_SYSTEM, prompts.writer_prompt(transcript, research, posts, keywords), deadline,
+        prompts.WRITER_SYSTEM,
+        prompts.writer_prompt(transcript, research, posts, keywords, guide=guide_md, brief=brief_md), deadline,
         tier="pro", max_seconds=120, temperature=0.8,
     ))
 
@@ -135,7 +207,7 @@ def run_draft_pipeline(transcript: str, deadline: Deadline, progress) -> Dict[st
         try:
             edited = llm.generate_json(
                 prompts.EDITOR_SYSTEM,
-                prompts.editor_prompt(draft, transcript, _failed_checks(draft), posts),
+                prompts.editor_prompt(draft, transcript, _failed_checks(draft, guide_md), posts, guide=guide_md),
                 deadline, tier="pro", max_seconds=100, temperature=0.4,
             )
             editor_notes = content.string_list(edited.pop("editorNotes", []), limit=6)
@@ -183,6 +255,9 @@ def save_draft_to_notion(draft: Dict[str, Any], idea_id: Optional[str] = None,
     meta = draft_meta(draft)
     if interview_id:  # lets 🔄 Rewrite start again from the conversation
         meta["interviewId"] = interview_id
+    original = save_original(draft["title"], draft["bodyMarkdown"])
+    if original:
+        meta["originalId"] = original
     page = notion.create_page(
         draft["title"], draft["slug"], "Draft", blocks,
         primary_keyword=draft.get("primaryKeyword", ""),
@@ -202,6 +277,58 @@ def save_draft_to_notion(draft: Dict[str, Any], idea_id: Optional[str] = None,
 # ---------------------------------------------------------------------------
 # Revisions (works on the live Notion page, so Amr's manual edits are kept)
 # ---------------------------------------------------------------------------
+
+ORIGINAL_SLUG = "_original_draft"
+
+
+def save_original(title: str, body: str) -> Optional[str]:
+    """Keep Mr. Blog's own version, so he can learn from what Amr changes before publishing."""
+    try:
+        page = notion.create_page(f"🤖 Mr. Blog's version: {title}"[:180], ORIGINAL_SLUG, "Archived",
+                                  notion.markdown_to_blocks(body), icon="🤖")
+        return page["id"]
+    except RuntimeError as exc:
+        print(f"[original] not saved: {exc}")
+        return None
+
+
+def learn_from_published(deadline: Deadline, limit: int = 2) -> List[Dict[str, Any]]:
+    """Compare Mr. Blog's drafts with what Amr published and add lasting lessons to the guide."""
+    import difflib
+
+    lessons: List[Dict[str, Any]] = []
+    for page in notion.recently_published(days=3)[:6]:
+        if len(lessons) >= limit or deadline.remaining() < 60:
+            break
+        props = notion.page_props(page)
+        meta = props["meta"]
+        if meta.get("learned") or not meta.get("originalId"):
+            continue
+        try:
+            original = notion.read_page_markdown(meta["originalId"])
+            final = notion.read_page_markdown(page["id"])
+        except RuntimeError as exc:
+            print(f"[learn] skipped {props['title']}: {exc}")
+            continue
+        changed = 1 - difflib.SequenceMatcher(None, original.split(), final.split()).ratio()
+        result: Dict[str, Any] = {"voice": [], "banned": []}
+        if changed > 0.03 or meta.get("revisionRequests"):
+            try:
+                result = llm.generate_json(
+                    prompts.LEARN_SYSTEM, prompts.learn_prompt(original, final, meta.get("revisionRequests") or []),
+                    deadline, tier="pro", max_seconds=60, temperature=0.3,
+                )
+            except llm.LLMError as exc:
+                print(f"[learn] {exc}")
+                continue
+        voice = content.string_list(result.get("voice"), limit=3)
+        banned = content.string_list(result.get("banned"), limit=3)
+        if voice or banned:
+            guide.add_learnings(voice, banned)
+            lessons.append({"title": props["title"], "voice": voice, "banned": banned})
+        notion.update_props(page["id"], meta={**meta, "learned": True})
+    return lessons
+
 
 def rewrite_draft(page_id: str, deadline: Deadline, progress) -> Dict[str, Any]:
     """Write the post again from scratch. From the original interview when we have it (full
@@ -235,6 +362,8 @@ def revise_draft(page_id: str, request: str, deadline: Deadline) -> Dict[str, An
         deadline, tier="pro", max_seconds=120, temperature=0.5,
     )
     new_body = re.sub(r"^#\s+", "## ", str(result.get("bodyMarkdown") or body).strip(), flags=re.MULTILINE)
+    if request not in (prompts.LONGER_REQUEST, prompts.FULL_REWRITE_REQUEST):
+        meta["revisionRequests"] = (list(meta.get("revisionRequests") or []) + [request[:300]])[-8:]
     new_title = content.one_line(result.get("title")) or props["title"]
     meta["description"] = content.one_line(result.get("description")) or meta.get("description", "")
 
@@ -245,6 +374,9 @@ def revise_draft(page_id: str, request: str, deadline: Deadline) -> Dict[str, An
          "primaryKeyword": props["primaryKeyword"]},
         new_body,
     )
+    original = save_original(new_title, new_body)
+    if original:
+        meta["originalId"] = original
     page = notion.create_page(
         new_title, props["slug"], "Draft", notion.markdown_to_blocks(new_body),
         primary_keyword=props["primaryKeyword"], cluster=props["cluster"] or meta.get("cluster", ""),

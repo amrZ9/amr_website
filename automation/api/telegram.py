@@ -7,6 +7,7 @@ Telegram (text / voice) → interview (Gemini, Claude as backup) → keyword res
 
 import hmac
 import json
+import re
 import os
 import sys
 import traceback
@@ -30,8 +31,9 @@ HELP_TEXT = (
     "1. Send a topic as text or a <b>voice note</b> (or pick a saved idea with /ideas). "
     "I'll ask sharp follow-ups. Photos, screenshots and PDFs work too.\n"
     "   Talked it over with another AI? Tap <b>📋 Paste notes</b> and paste it all (or send a .txt file).\n"
-    "2. Tap <b>✍️ Draft Article</b> when you've said enough. I research, write, and edit it, "
-    "then save it to Notion with an SEO check.\n"
+    "2. Tap <b>✍️ Draft Article</b> when you've said enough. I check what's happening around the topic and send "
+    "a one-screen <b>brief</b> (your take, why now, the payoff). Fix it if it's off, then tap <b>✍️ Write it</b>.\n"
+    "   I write by your writing guide in Notion (\"✍️ How Mr. Blog writes\"), and learn from your edits.\n"
     "3. Edit in Notion if you like, or use the buttons: <b>✏️ Revise</b> (your changes), <b>🔄 Rewrite</b> "
     "(from scratch), <b>📏 Longer</b> (deeper version), <b>🖼 Photos</b> (pick a cover).\n"
     "4. Tap <b>🚀 Publish</b>, confirm, and it goes live on amrz9.com.\n\n"
@@ -142,14 +144,52 @@ def do_retry(chat_id: int, state: notion.BotState, deadline: Deadline) -> None:
     reply_to_latest(chat_id, transcript, state, deadline)
 
 
+BRIEF_BUTTONS = [[("✍️ Write it", "write"), ("✏️ Change the brief", "brief_edit")]]
+
+
+def brief_html(md: str) -> str:
+    out = []
+    for line in md.splitlines():
+        line = esc(line)
+        line = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", line)
+        out.append("  • " + line[2:] if line.startswith("- ") else line)
+    return "\n".join(out)
+
+
+def do_brief(chat_id: int, state: notion.BotState, deadline: Deadline, note: str = "") -> None:
+    """Step 1 of writing: distil everything gathered into a one-screen brief Amr approves."""
+    page_id, material = session.current(state)
+    if not material.strip():
+        send(chat_id, "Send me a topic, a voice note or pasted notes first, then I'll put the brief together.")
+        return
+    saved_research = writer.last_section(material, writer.RESEARCH_HEADING)
+    if note:
+        session.add(state, [("Amr (brief note)", note)])
+        material = f"{material}\n\n**Amr (brief note):** {note}"
+        send(chat_id, "✏️ Updating the brief...")
+    else:
+        send(chat_id, "📋 Pulling everything together into a brief" + ("" if saved_research else " (checking what's happening around the topic first)") + "...")
+    result = writer.make_brief(material, deadline, research=saved_research or None)
+    md = writer.brief_markdown(result["brief"])
+    blocks = f"{writer.BRIEF_HEADING}\n{md}"
+    if result["research"] and not saved_research:
+        blocks += f"\n\n{writer.RESEARCH_HEADING}\n{result['research']}"
+    notion.append_markdown(page_id, blocks)
+    send(chat_id, "📋 <b>The brief</b>\n\n" + brief_html(md)
+         + "\n\n<i>Fix anything that's off, or add more material first (just keep sending). "
+           "When it's right, tap Write it.</i>", BRIEF_BUTTONS)
+
+
 def do_draft(chat_id: int, state: notion.BotState, deadline: Deadline) -> None:
+    do_brief(chat_id, state, deadline)
+
+
+def do_write(chat_id: int, state: notion.BotState, deadline: Deadline) -> None:
+    """Step 2: write from everything gathered, the approved brief and the writing guide."""
     page_id, transcript = session.current(state)
     if not transcript.strip():
         send(chat_id, "Send me a topic or a voice note first so we can work out your angle.")
         return
-    if writer.count_exchanges(transcript) < 2:
-        send(chat_id, "ℹ️ We've only had one exchange, so the draft may be thin. Writing it anyway...")
-
     draft = writer.run_draft_pipeline(transcript, deadline, lambda msg: send(chat_id, esc(msg)))
     page = writer.save_draft_to_notion(draft, interview_id=page_id)
     interview_url = session.detach(state, drafted=True)
@@ -498,6 +538,12 @@ def handle_callback(cb: Dict[str, Any], state: notion.BotState, deadline: Deadli
         do_new_topic(chat_id, state)
     elif data == "retry":
         do_retry(chat_id, state, deadline)
+    elif data == "write":
+        do_write(chat_id, state, deadline)
+    elif data == "brief_edit":
+        state.set("awaitingBrief", True)
+        send(chat_id, "✏️ What's off? e.g. \"the take is really about X\", \"use my point about Y as the hook\", "
+                      "\"my prediction: Z\". Text or a voice note. /cancel to stop.")
     elif data == "paste":
         do_start_paste(chat_id, state)
     elif data == "notes_done":
@@ -551,11 +597,12 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
     command, _, arg = text.partition(" ")
     command = command.split("@")[0].lower()
     if command.startswith("/") and (state.get("awaitingIdea") or state.get("awaitingRevision")
-                                    or state.get("awaitingNotes") is not None):
+                                    or state.get("awaitingBrief") or state.get("awaitingNotes") is not None):
         # A new command cancels any half-finished /idea, revision or paste.
         state.data.pop("awaitingIdea", None)
         state.data.pop("awaitingRevision", None)
         state.data.pop("awaitingNotes", None)
+        state.data.pop("awaitingBrief", None)
         state.save()
 
     if command in ("/start", "/help"):
@@ -624,7 +671,7 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
         send(chat_id, "I'm collecting pasted text right now. Tap ✅ Done first, then send that.", NOTES_DONE)
         return
     if text and not voice and not attachment and len(text) >= LONG_PASTE_CHARS \
-            and not (state.get("awaitingIdea") or state.get("awaitingRevision")):
+            and not (state.get("awaitingIdea") or state.get("awaitingRevision") or state.get("awaitingBrief")):
         # Long text is almost always a paste, and Telegram may have split it: collect, then reply once.
         state.set("awaitingNotes", 0)
         save_notes(chat_id, text, state)
@@ -648,6 +695,12 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
             "Transcribe this voice note faithfully. Return only the transcript.",
             "Transcribe.", deadline, media=download_file(voice["file_id"]), max_seconds=40,
         )["text"]
+
+    if state.get("awaitingBrief"):
+        state.data.pop("awaitingBrief", None)
+        state.save()
+        do_brief(chat_id, state, deadline, note=spoken_or_typed())
+        return
 
     if state.get("awaitingIdea"):
         state.data.pop("awaitingIdea", None)
@@ -683,7 +736,7 @@ def incoming_attachment(msg: Dict[str, Any]):
     return "unsupported"
 
 
-RETRYABLE = ("draft_now", "idea:", "rf:", "go:", "retry", "rw:", "long:", "notes_done", "ph:")
+RETRYABLE = ("draft_now", "idea:", "rf:", "go:", "retry", "rw:", "long:", "notes_done", "ph:", "write")
 
 
 def failure_message(update: Dict[str, Any], exc: Exception):
@@ -736,7 +789,19 @@ def run_daily(deadline: Deadline) -> Dict[str, Any]:
 
     if now.weekday() == 6 and deadline.remaining() > 30:  # Sunday
         send_weekly_nudge(chat_id)
-    return {"published": published}
+
+    # Learn from how Amr edited Mr. Blog's drafts before publishing.
+    learned = []
+    if deadline.remaining() > 90:
+        try:
+            learned = writer.learn_from_published(deadline)
+        except Exception as exc:  # never let learning break the daily run
+            print(f"[learn] failed: {exc}")
+    for lesson in learned:
+        notes = [f"  • {esc(n)}" for n in lesson["voice"]] + [f'  • Never again: "{esc(b)}"' for b in lesson["banned"]]
+        send(chat_id, f"🧠 <b>Learned from your edits to</b> {esc(lesson['title'])}:\n" + "\n".join(notes)
+             + "\n\nAdded to your writing guide in Notion. Change it there any time.")
+    return {"published": published, "learned": len(learned)}
 
 
 def send_weekly_nudge(chat_id: Any) -> None:

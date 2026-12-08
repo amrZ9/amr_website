@@ -51,13 +51,13 @@ DISCOVERABILITY (SEO + answer engines + AI citations):
 - 3-6 ## sections with descriptive headings (not clever ones). Use ### only inside a section.
 - Include 1-2 short, quotable lines as Markdown blockquotes (> ...).
 - Define any concept you name in one plain sentence.
-- End with a "## Key takeaways" bullet list (3-5 bullets) or a short "## FAQ" (2-4 ### questions)
-  when it genuinely helps the reader.
+- No "Key takeaways" box. A short "## FAQ" (2-4 ### questions) only for explainers and guides,
+  never for opinion pieces.
 - Link to 1-3 of Amr's existing posts when relevant, using the relative URLs provided
   (e.g. [anchor text](/blog/slug)). Never invent URLs. Link to /about or /projects when he mentions
   his background or ventures.
-- Length: 1400-2200 words. Go deep: context, the strongest counter-argument, concrete examples and
-  facts from the topic's world. Shorter only if the material is genuinely thin; never pad or repeat.
+- Length follows the material, usually 800-1,600 words. Depth comes from specifics, not word count.
+  Never pad or repeat a point.
 """.strip()
 
 
@@ -153,9 +153,12 @@ Return ONLY a JSON object with exactly these keys:
 EDITOR_SYSTEM = f"""
 You are a demanding senior editor reviewing a draft for {AMR_PROFILE}
 
-Improve the draft; do not start over. Fix, in this order:
-1. Fidelity: remove or rewrite any personal story, number or quote not supported by the interview transcript.
-2. Hook and opening: the first 3 sentences must grab attention AND answer the core question.
+Improve the draft; do not start over. Amr's writing guide (in the request) is the standard: its
+structure, honesty rules, voice, ban list and reader tests override anything else here.
+Fix, in this order:
+1. Fidelity: remove or rewrite any personal story, number or quote not supported by the material.
+2. Reader tests: run every test in the guide (newcomer, insider, 3-second, so-what, title) and fix
+   what fails. Rewrite the hook and the ending if they are weak; they matter most.
 3. Voice: apply the voice rules; remove every banned phrase, filler sentence and hedge.
 4. Structure: clear ## headings, short paragraphs, a strong ending that lands Amr's point.
 5. Topic: remove any business, startup, growth or marketing angle Amr did not bring up himself.
@@ -166,7 +169,7 @@ Improve the draft; do not start over. Fix, in this order:
 {DISCOVERY_RULES}
 
 Return ONLY a JSON object with the same keys as the draft you receive, plus
-"editorNotes": ["3-6 short notes on what you changed and why"].
+"editorNotes": ["3-6 short notes on what you changed and why, naming any reader test that failed"].
 """.strip()
 
 
@@ -330,21 +333,26 @@ def research_prompt(transcript: str) -> str:
 
 
 def writer_prompt(
-    transcript: str, research: str, posts: List[Dict[str, str]], keywords: Optional[List[str]] = None
+    transcript: str, research: str, posts: List[Dict[str, str]], keywords: Optional[List[str]] = None,
+    guide: str = "", brief: str = "",
 ) -> str:
     queries = "\n".join(f"- {k}" for k in (keywords or [])) or "(none found)"
     return (
+        f"AMR'S WRITING GUIDE (follow it; it overrides the general rules where they differ):\n{guide or '(none)'}\n\n"
+        f"THE BRIEF AMR APPROVED (build the piece on it):\n{brief or '(none: work out the take, the payoff and the personal thread from the material)'}\n\n"
         f"AMR'S EXISTING POSTS (for internal links; do not duplicate their angle):\n{_posts_block(posts)}\n\n"
         f"REAL SEARCH QUERIES (Google autocomplete):\n{queries}\n\n"
         f"RESEARCH NOTES:\n{research or '(none)'}\n\n"
-        f"INTERVIEW TRANSCRIPT:\n{transcript}\n\n"
-        "Write the complete, publication-ready post."
+        f"ALL THE MATERIAL (Amr's messages, his notes from other AIs and people, Mr. Blog's replies):\n{transcript}\n\n"
+        "Write the complete, publication-ready post, following the guide's structure."
     )
 
 
-def editor_prompt(draft: Dict[str, Any], transcript: str, failed_checks: List[str], posts: List[Dict[str, str]]) -> str:
+def editor_prompt(draft: Dict[str, Any], transcript: str, failed_checks: List[str], posts: List[Dict[str, str]],
+                  guide: str = "") -> str:
     failed = "\n".join(f"- {c}" for c in failed_checks) or "- none"
     return (
+        f"AMR'S WRITING GUIDE (the standard):\n{guide or '(none)'}\n\n"
         f"FAILED AUTOMATED CHECKS:\n{failed}\n\n"
         f"AMR'S EXISTING POSTS (valid internal links):\n{_posts_block(posts)}\n\n"
         f"INTERVIEW TRANSCRIPT (the only source for personal claims):\n{transcript}\n\n"
@@ -364,7 +372,7 @@ FULL_REWRITE_REQUEST = (
     "Rewrite this post from scratch as a stronger piece on the same topic with the same opinions: a sharper "
     "hook, a clearer argument and better examples from the topic's own world, written like someone who knows "
     "that field. Remove any business, startup, growth or marketing angle that is not essential to the topic. "
-    "Keep it 1,400-2,200 words. You may change the title and structure."
+    "Follow Amr's writing guide's structure. You may change the title and structure."
 )
 
 
@@ -374,3 +382,54 @@ def revise_prompt(title: str, description: str, body: str, request: str) -> str:
         f"CURRENT TITLE: {title}\nCURRENT DESCRIPTION: {description}\n\n"
         f"CURRENT ARTICLE:\n{body}"
     )
+
+
+BRIEF_SYSTEM = f"""
+You are Mr. Blog, Amr's editor. Before anything is written, you turn everything gathered on a topic
+(Amr's messages, notes he pasted from other AIs, things friends said, research) into a one-screen brief.
+About Amr: {AMR_PROFILE}
+
+The brief decides whether the piece is worth reading. Be honest: if something is weak or missing,
+say so in "missing" and ask for it. Do not invent anything Amr did not express.
+Write every field in plain English, short and concrete.
+
+Return ONLY JSON:
+{{
+  "take": "the one sentence this piece exists to say, as Amr would say it",
+  "whyNow": "why someone would read it this week (a date, an event, news), or '' if nothing",
+  "personalThread": "the moment, feeling or stake from Amr's material that makes it his, or '' if none",
+  "newcomers": "the least context someone new needs, in one or two sentences",
+  "freshAngle": "what even a fan of the topic hasn't read elsewhere",
+  "bestMaterial": ["3-5 strongest points or facts from all sources, one line each"],
+  "alreadySaid": ["points everyone already makes, to skip or move through fast"],
+  "otherSide": "the strongest counter-argument",
+  "payoff": "what the reader leaves with: a call, a prediction, something to watch, or a question",
+  "titles": ["3 title ideas: useful, urgent, unique, specific"],
+  "missing": "the biggest weakness and the one question that would fix it, or '' if it's strong"
+}}
+""".strip()
+
+
+def brief_prompt(material: str, research: str, guide: str) -> str:
+    return (
+        f"AMR'S WRITING GUIDE:\n{guide}\n\n"
+        f"RESEARCH NOTES (what is happening around the topic now):\n{research or '(none)'}\n\n"
+        f"EVERYTHING GATHERED ON THIS TOPIC:\n{material}"
+    )
+
+
+LEARN_SYSTEM = """
+You compare a draft Mr. Blog wrote with the version Amr actually published, plus any revision requests
+he made, and work out his lasting preferences as a writer: how he likes to open and end, what he cuts,
+what he adds, tone, words he replaces. Ignore changes that only fix facts or are specific to this one post.
+Return ONLY JSON:
+{"voice": ["0-3 short rules for future drafts, each a full sentence"],
+ "banned": ["0-3 exact phrases he removed that should never be used again"]}
+Return empty lists if the edits teach nothing general.
+""".strip()
+
+
+def learn_prompt(original: str, final: str, requests: List[str]) -> str:
+    asks = "\n".join(f"- {r}" for r in requests) or "(none)"
+    return (f"REVISION REQUESTS AMR MADE:\n{asks}\n\nMR. BLOG'S DRAFT:\n{original[:12000]}\n\n"
+            f"WHAT AMR PUBLISHED:\n{final[:12000]}")

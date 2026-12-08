@@ -622,6 +622,21 @@ def recent_drafts(limit: int = 5) -> List[Dict[str, Any]]:
     return [p for p in pages if not page_props(p)["slug"].startswith("_")][:limit]
 
 
+def recently_published(days: int = 3) -> List[Dict[str, Any]]:
+    """Published posts edited in the last few days (for learning from Amr's edits)."""
+    import datetime as _dt
+
+    since = (_dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(days=days)).isoformat()
+    return _query(
+        {"and": [
+            {"property": "Status", "select": {"equals": "Published"}},
+            {"timestamp": "last_edited_time", "last_edited_time": {"on_or_after": since}},
+        ]},
+        sorts=[{"timestamp": "last_edited_time", "direction": "descending"}],
+        page_size=6,
+    )
+
+
 def scheduled_ready(today: str, limit: int = 3) -> List[Dict[str, Any]]:
     """Ready posts whose Published Date is today or earlier (the content calendar)."""
     if "Published Date" not in schema():
