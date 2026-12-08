@@ -16,7 +16,7 @@ ENDPOINT = BASE + "/models/{model}:generateContent"
 # Status codes worth retrying on another model.
 FALLBACK_STATUSES = {404, 429, 500, 502, 503, 504}
 # Overloaded or rate-limited: worth one quick retry on the same model first.
-RETRY_SAME_STATUSES = {429, 503}
+RETRY_SAME_STATUSES = {503}  # a 429 means this model's quota is used up: retrying only burns more of it
 NOT_TEXT_MODELS = ("tts", "image", "audio", "live", "embedding", "aqa", "vision", "thinking-exp", "learnlm", "gemma")
 
 
@@ -147,6 +147,15 @@ def generate(
             break
         if resp is None:
             continue
+        if resp.status_code == 429:
+            # Free-tier quotas are per model: move straight on to the next one. A used-up daily
+            # quota will not come back for hours, so skip that model for the rest of this run.
+            daily = "perday" in resp.text.lower().replace("_", "")
+            if daily:
+                _DEAD.add(name)
+            last_error = f"{name} → 429 {'daily quota' if daily else 'rate limit'}"
+            print(f"[gemini] {last_error}: {resp.text[:300]}")
+            continue
         if resp.status_code in (400, 403, 404) and _unavailable(resp.text):
             _DEAD.add(name)
             last_error = f"{name} is not available to this key"
@@ -189,8 +198,11 @@ def friendly(exc: Exception) -> str:
     text = str(exc)
     if "503" in text or "high demand" in text.lower() or "UNAVAILABLE" in text:
         return "Google's Gemini models are overloaded right now (their side, not yours)."
+    if "daily quota" in text:
+        return ("Today's free Gemini allowance is used up. It resets at midnight US Pacific time. "
+                "(With the Claude key added, Mr. Blog would keep talking when this happens.)")
     if "429" in text:
-        return "Gemini's rate limit was hit. Wait a minute."
+        return "Gemini is getting too many requests right now. Wait a minute and try again."
     return text[:300]
 
 

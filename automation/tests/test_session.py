@@ -105,3 +105,35 @@ class FailureMessageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AttachmentTests(unittest.TestCase):
+    def test_photo_with_caption_is_shown_to_mr_blog_and_saved(self):
+        state = FakeState()
+        msg = {"chat": {"id": 111}, "caption": "what do you think of this",
+               "photo": [{"file_id": "small"}, {"file_id": "big"}]}
+        saved = []
+        with mock.patch.object(telegram, "typing"), \
+             mock.patch.object(telegram, "send") as send, \
+             mock.patch.object(telegram.session, "current", return_value=("p1", "")), \
+             mock.patch.object(telegram.session, "add", side_effect=lambda s, lines: saved.extend(lines)), \
+             mock.patch.object(telegram, "download_file", return_value=(b"img", "image/jpeg")) as dl, \
+             mock.patch.object(telegram.writer, "interview_turn", return_value=("", "Sharp chart.")) as turn:
+            telegram.handle_message(msg, state, Deadline(200))
+        dl.assert_called_once_with("big")
+        self.assertEqual(turn.call_args.kwargs["attachment"], (b"img", "image/jpeg"))
+        self.assertEqual(saved[0], ("Amr", "[shared an image] what do you think of this"))
+        self.assertEqual(saved[1], ("Mr. Blog", "Sharp chart."))
+        self.assertIn("Sharp chart.", send.call_args.args[1])
+
+    def test_unsupported_file_gets_a_clear_answer(self):
+        msg = {"chat": {"id": 111}, "document": {"file_id": "z", "mime_type": "application/zip"}}
+        with mock.patch.object(telegram, "send") as send:
+            telegram.handle_message(msg, FakeState(), Deadline(200))
+        self.assertIn("photos, screenshots and PDFs", send.call_args.args[1])
+
+    def test_failed_caption_message_offers_retry(self):
+        update = {"message": {"chat": {"id": 111}, "caption": "what do you think", "photo": [{"file_id": "x"}]}}
+        text, buttons = telegram.failure_message(update, RuntimeError("429"))
+        self.assertIn("saved in Notion", text)
+        self.assertTrue(buttons)

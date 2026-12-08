@@ -197,6 +197,27 @@ class GeminiModelTests(unittest.TestCase):
             self.assertNotIn("gemini-2.5-pro", gemini._models(None, "pro"))
         self.assertEqual(post.call_count, 2)
 
+    def test_quota_error_moves_to_next_model_without_retrying(self):
+        from lib import gemini
+        daily = mock.Mock(status_code=429, ok=False, text='{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}')
+        good = mock.Mock(status_code=200, ok=True, **{"json.return_value": {
+            "candidates": [{"content": {"parts": [{"text": "hi"}]}}]}})
+        with mock.patch.object(gemini, "_DISCOVERED", {"flash": ["gemini-3.8-flash"], "pro": []}), \
+             mock.patch.object(gemini, "_DEAD", set()), \
+             mock.patch.object(gemini.config, "GEMINI_MODEL", ""), \
+             mock.patch.object(gemini.time, "sleep") as sleep, \
+             mock.patch.object(gemini.requests, "post", side_effect=[daily, good]) as post:
+            result = gemini.generate("s", "u", Deadline(200))
+            self.assertIn(post.call_args_list[0].args[0].split("/models/")[1].split(":")[0], gemini._DEAD)
+        self.assertEqual(result["text"], "hi")
+        self.assertEqual(post.call_count, 2)
+        sleep.assert_not_called()
+
+    def test_daily_quota_message(self):
+        from lib import gemini
+        msg = gemini.friendly(gemini.GeminiError("All Gemini models failed. Last error: x → 429 daily quota"))
+        self.assertIn("resets at midnight", msg)
+
 
 class SeoToolsTests(unittest.TestCase):
     def test_autocomplete_dedupes(self):

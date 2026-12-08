@@ -120,6 +120,8 @@ def download_file(file_id: str) -> Tuple[bytes, str]:
         mime = "image/png"
     elif lower.endswith(".webp"):
         mime = "image/webp"
+    elif lower.endswith(".pdf"):
+        mime = "application/pdf"
     else:
         mime = "application/octet-stream"
     return content, mime

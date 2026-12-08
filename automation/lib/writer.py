@@ -20,7 +20,8 @@ def count_exchanges(transcript: str) -> int:
 
 
 def interview_turn(
-    transcript: str, text: str, deadline: Deadline, audio: Optional[Tuple[bytes, str]] = None
+    transcript: str, text: str, deadline: Deadline, audio: Optional[Tuple[bytes, str]] = None,
+    attachment: Optional[Tuple[bytes, str]] = None,
 ) -> Tuple[str, str]:
     """Returns (what Amr said, Mr. Blog's reply). With no text and no audio, Mr. Blog opens,
     resumes, or answers the last unanswered message already in the transcript."""
@@ -35,6 +36,18 @@ def interview_turn(
             max_seconds=60,
         )
         return str(data.get("userSaid") or "[voice note]"), str(data.get("reply") or "")
+    if attachment:
+        # Only Gemini can look at images and PDFs here.
+        latest = (text or "What do you think of this?") + "\n(He attached the file above: look at it closely.)"
+        result = gemini.generate(
+            prompts.INTERVIEWER_SYSTEM,
+            prompts.interview_prompt(transcript, latest, posts, exchanges),
+            deadline,
+            media=attachment,
+            temperature=0.9,
+            max_seconds=60,
+        )
+        return text, result["text"]
     result = llm.generate(
         prompts.INTERVIEWER_SYSTEM,
         prompts.interview_prompt(transcript, text, posts, exchanges),

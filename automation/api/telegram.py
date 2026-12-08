@@ -95,9 +95,18 @@ def send_draft_summary(chat_id: int, draft: Dict[str, Any], page: Dict[str, Any]
 # ---------------------------------------------------------------------------
 
 def do_interview(chat_id: int, text: str, voice: Optional[Dict[str, Any]], state: notion.BotState,
-                 deadline: Deadline) -> None:
+                 deadline: Deadline, attachment: Optional[Dict[str, Any]] = None) -> None:
     typing(chat_id)
     _, transcript = session.current(state)
+    if attachment:
+        label = "an image" if attachment["kind"] == "photo" else f"a file ({attachment['name']})"
+        said = f"[shared {label}] {text}".strip()
+        session.add(state, [("Amr", said)])
+        data, mime = download_file(attachment["file_id"])
+        _, reply = writer.interview_turn(transcript, text, deadline, attachment=(data, attachment.get("mime") or mime))
+        session.add(state, [("Mr. Blog", reply)])
+        send(chat_id, esc(reply), MAIN_BUTTONS)
+        return
     if voice:
         said, reply = writer.interview_turn(transcript, "", deadline, download_file(voice["file_id"]))
         session.add(state, [("Amr", said), ("Mr. Blog", reply)])
@@ -487,6 +496,14 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
             do_revise(chat_id, target, arg.strip(), state, deadline)
         return
 
+    attachment = incoming_attachment(msg)
+    if attachment == "unsupported":
+        send(chat_id, "I can read photos, screenshots and PDFs. Send it as one of those, or paste the text.")
+        return
+    if attachment and not (state.get("awaitingIdea") or state.get("awaitingRevision")):
+        do_interview(chat_id, text, None, state, deadline, attachment=attachment)
+        return
+
     if not voice and not text:
         return
 
@@ -512,13 +529,30 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
     do_interview(chat_id, text, voice, state, deadline)
 
 
+MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024
+
+
+def incoming_attachment(msg: Dict[str, Any]):
+    """A photo, image file or PDF sent to the bot, or "unsupported" for other files."""
+    if msg.get("photo"):
+        return {"kind": "photo", "file_id": msg["photo"][-1]["file_id"], "name": "photo"}
+    doc = msg.get("document")
+    if not doc:
+        return None
+    mime = str(doc.get("mime_type") or "")
+    if (mime.startswith("image/") or mime == "application/pdf") and int(doc.get("file_size") or 0) <= MAX_ATTACHMENT_BYTES:
+        return {"kind": "document", "file_id": doc["file_id"], "name": doc.get("file_name") or "file", "mime": mime}
+    return "unsupported"
+
+
 RETRYABLE = ("draft_now", "idea:", "rf:", "go:", "retry")
 
 
 def failure_message(update: Dict[str, Any], exc: Exception):
     reason = esc(redact(gemini.friendly(exc)))
     data = (update.get("callback_query") or {}).get("data", "")
-    text = str((update.get("message") or {}).get("text") or "")
+    msg = update.get("message") or {}
+    text = str(msg.get("text") or msg.get("caption") or "")
     if data and data.startswith(RETRYABLE):
         return f"⚠️ {reason}", [[("🔁 Try again", data)]]
     if "message" in update and text and not text.startswith("/"):
