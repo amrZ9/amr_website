@@ -13,7 +13,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.amrz9.com";
 export const metadata: Metadata = buildPageMetadata({
   title: `Blog | ${profile.fullName}`,
   description:
-    "Opinions, growth strategy notes, and founder lessons from Amr Ahmed A.Aziz — on building products, marketing, and shipping ideas.",
+    "Honest opinions from Amr Ahmed A.Aziz on films, football, games, tech, culture, politics and whatever else is worth a take.",
   path: "/blog",
 });
 
@@ -49,11 +49,11 @@ export default function BlogIndexPage() {
             dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
           />
           <section className="blog-hero">
-            <span className="blog-eyebrow">/ Journal · Opinions · Growth</span>
+            <span className="blog-eyebrow">/ Journal · Opinions</span>
             <h1>Blog.</h1>
             <p className="blog-hero-lead">
-              Unfiltered notes on growth strategy, founder lessons, and building
-              products people actually use.
+              Unfiltered takes on films, football, games, tech, culture and
+              whatever else is worth an opinion.
             </p>
             <TopicNav topics={topics} />
           </section>

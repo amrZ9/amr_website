@@ -34,7 +34,7 @@ ${post.tags.map((tag) => `      <category>${escapeXml(tag)}</category>`).join("\
   <channel>
     <title>${escapeXml(profile.fullName)} — Blog</title>
     <link>${SITE_URL}/blog</link>
-    <description>Opinions, growth strategy notes, and founder lessons from Amr Ahmed A.Aziz — on building products, marketing, and shipping ideas.</description>
+    <description>Honest opinions from Amr Ahmed A.Aziz on films, football, games, tech, culture, politics and whatever else is worth a take.</description>
     <language>en-us</language>
     <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
     <atom:link href="${SITE_URL}/rss.xml" rel="self" type="application/rss+xml" />

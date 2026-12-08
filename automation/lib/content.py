@@ -85,7 +85,7 @@ def build_post_file(
         ("primaryKeyword", one_line(meta.get("primaryKeyword"))),
         ("secondaryKeywords", string_list(meta.get("secondaryKeywords"))),
         ("searchIntent", one_line(meta.get("searchIntent") or "opinion")),
-        ("cluster", one_line(meta.get("cluster") or "Growth")),
+        ("cluster", one_line(meta.get("cluster") or "Culture & Opinion")),
         ("contentType", one_line(meta.get("contentType") or "opinion")),
         ("schemaType", "BlogPosting"),
         ("tags", string_list(meta.get("tags"), limit=6)),

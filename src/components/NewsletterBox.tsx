@@ -43,7 +43,7 @@ export function NewsletterBox({ source }: { source: string }) {
   return (
     <section className="blog-newsletter" aria-labelledby="newsletter-title">
       <h2 id="newsletter-title">Get new essays in your inbox</h2>
-      <p>Honest notes on growth, founding and building with AI. No spam, unsubscribe anytime.</p>
+      <p>Honest takes on films, football, games, tech and whatever else is worth an opinion. No spam, unsubscribe anytime.</p>
       {state === "done" ? (
         <p className="blog-newsletter-note" role="status">{message}</p>
       ) : (

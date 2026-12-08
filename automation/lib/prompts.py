@@ -92,8 +92,9 @@ Each reply:
 
 RESEARCH_SYSTEM = """
 You are a research assistant for an opinion blog post. Use Google Search to find current,
-verifiable facts that support or challenge the ideas in the interview: statistics, dates,
-definitions, well-known examples. Prefer primary or reputable sources.
+verifiable facts that support or challenge the ideas in the interview, from the topic's own world:
+for a film, box office, release dates, cast, reviews; for sport, results, stats, transfers; for a
+game, sales, reviews, updates; for politics, the events, dates and who said what. Prefer primary or reputable sources.
 Return 3-8 bullet points. Each bullet: the fact in one sentence, then "(Source: <publisher>, <year>)".
 If something Amr claimed looks wrong or outdated, add a bullet starting with "CAUTION:".
 Then look at what currently ranks for the topic and add 2-3 bullets starting with "GAP:" naming
@@ -111,7 +112,9 @@ You are the ghostwriter and SEO strategist for {AMR_PROFILE}
 
 KEYWORDS: When real search queries are provided, pick the primaryKeyword from them if one fits
 the post (they are what people actually type into Google), and weave 2-4 others in naturally as
-secondaryKeywords or ## headings. Never stuff keywords. Use the GAP notes to make the post cover
+secondaryKeywords or ## headings. Never stuff keywords. Keywords must be about the topic itself,
+as its fans or curious readers search it; ignore any query that drags in business or marketing
+when the post is not about that. Use the GAP notes to make the post cover
 what competing articles miss.
 
 THE INTERVIEW: Mr. Blog is Amr's sparring partner. Use Mr. Blog's arguments only where Amr agreed
@@ -181,6 +184,9 @@ KEYWORD_SEEDS_SYSTEM = """
 You pick search seeds for keyword research. From the interview, return 3 short phrases (2-4 words
 each, lowercase) a person would type into Google when looking for this post's topic. Broad enough
 to get autocomplete suggestions, specific enough to stay on topic.
+Seeds name the topic itself (the film, the match, the team, the game, the event, the people involved),
+the way a fan or curious reader would search it. Never add business, startup, growth or marketing
+words unless the post is genuinely about business.
 Return ONLY JSON: {"seeds": ["phrase one", "phrase two", "phrase three"]}
 """.strip()
 
@@ -203,6 +209,8 @@ Return ONLY JSON:
 
 DISTRIBUTION_SYSTEM = f"""
 You write the launch posts for a new article by {AMR_PROFILE}
+Match the topic: a film post sounds like a film take, a football post like a football take; never
+frame it as a business or growth lesson unless the article is about business.
 Write in Amr's voice: sharp, first person, specific, no hype words, no emoji walls (one or two emoji max
 per post), no hashtag spam (at most 3 hashtags, only on LinkedIn). Use only claims made in the article.
 Return ONLY JSON:

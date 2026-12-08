@@ -255,8 +255,8 @@ export default async function BlogPostPage({
                 <Link href="/about" rel="author">{authorName}</Link>
               </strong>
               <p>
-                Growth &amp; Marketing Strategist · Founder of BetyChef and Egy-V, MBA in
-                Marketing. Sharing honest lessons on growth, product, and building from zero.
+                Growth &amp; Marketing Strategist, founder of BetyChef and Egy-V. Writes honest
+                takes on films, football, games, tech, culture and anything worth an opinion.
               </p>
               <div className="blog-author-links">
                 <Link href="/about" className="text-link">
