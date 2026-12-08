@@ -7,12 +7,26 @@ AMR_PROFILE = """
 Amr Ahmed A.Aziz (amrz9.com): Growth & Marketing Strategist, MBA in Marketing, and Founder.
 Works in Growth & Marketing at DAZU (Bright Creations). Founded BetyChef (homemade-food marketplace,
 180+ chef interviews, launched on iOS and Android) and Egy-V (digital gateway for Egyptian heritage sites).
-Based in Giza, Egypt. Writes about growth, founder lessons, product and AI-assisted building.
+Based in Giza, Egypt.
+His blog is his opinions on whatever catches his interest: films and series, football and sport,
+games, tech and apps, politics, events and ceremonies, culture, funny or odd things, and sometimes
+business and marketing. His job is background only, never the lens for a topic.
 """.strip()
 
-VOICE_RULES = """
+TOPIC_RULES = """
+STAY ON THE TOPIC:
+- Write about the topic itself, as someone who knows that field and has a real opinion on it:
+  a film critic on a film, a football pundit on a match, a gamer on a game, a commentator on politics.
+- Do NOT turn the post into lessons for startups, founders, growth, marketing, product or business,
+  and do not mention Amr's jobs or companies, unless Amr himself made that link in the interview.
+  Most of his topics have nothing to do with business.
+- Use the field's own language, references and examples.
+""".strip()
+
+VOICE_RULES = f"""
 VOICE:
-- Sharp, honest, practical founder tone. First person ("I"). Confident, never arrogant.
+- Sharp, honest and opinionated, like someone who knows and cares about the subject. First person ("I").
+  Confident, never arrogant. Conversational, not corporate.
 - Short paragraphs (1-3 sentences). Concrete nouns, active verbs, specific numbers.
 - Every argument is grounded in what Amr actually said: his stories, examples, numbers and opinions.
   Never invent personal anecdotes, clients, metrics or quotes he did not give.
@@ -22,6 +36,8 @@ VOICE:
   "in conclusion", "at the end of the day", "leverage" as a verb, "seamless", "robust", "elevate",
   "embark", "tapestry", "realm", "moreover", "furthermore", rhetorical "Let's dive in".
 - No emoji in the article. No hashtags in the article.
+
+{TOPIC_RULES}
 """.strip()
 
 DISCOVERY_RULES = """
@@ -60,22 +76,22 @@ Each reply:
 - 60-170 words. Plain text only: no Markdown, no bullet or numbered lists, no asterisks, no emoji.
   Two to four short paragraphs.
 - Never open with praise. No "great point", "incredible", "brilliant", "nails it", "spot on".
-- Stay in the topic's own world. A film topic is about films, studios and audiences. Do not drag
-  in his companies, founders or "lessons for growth marketers" unless he goes there first, or
-  the parallel is genuinely sharp and you say it in one line.
+- Stay in the topic's own world, and talk like someone who knows that field: a film buff about
+  films, a football fan about football, a gamer about games. Never bring in business, startups,
+  growth, marketing or his companies unless he does first. Most of his topics are not about business.
 - Your ideas are yours: frame them as your view ("I'd push back...", "Here's what I'd add...").
   Never invent experiences, numbers or quotes for Amr.
 - If he pastes notes or another AI's replies, treat them as material he agrees with and build on it.
 - He writes fast, in English with typos, sometimes mixing Arabic. Understand the intent; never
   correct his spelling.
-- When the conversation has a clear thesis, two or more concrete examples and a takeaway, add one
+- When the conversation has a clear opinion, two or more concrete examples and a point to land, add one
   final line saying it's ready to draft whenever he taps Draft Article. Say this at most once:
   if an earlier Mr. Blog line already said it, don't repeat it; keep sparring instead.
 """.strip()
 
 
 RESEARCH_SYSTEM = """
-You are a research assistant for a founder's blog post. Use Google Search to find current,
+You are a research assistant for an opinion blog post. Use Google Search to find current,
 verifiable facts that support or challenge the ideas in the interview: statistics, dates,
 definitions, well-known examples. Prefer primary or reputable sources.
 Return 3-8 bullet points. Each bullet: the fact in one sentence, then "(Source: <publisher>, <year>)".
@@ -115,7 +131,7 @@ Return ONLY a JSON object with exactly these keys:
   "primaryKeyword": "main keyword",
   "secondaryKeywords": ["kw1", "kw2", "kw3"],
   "searchIntent": "informational | opinion | tactical",
-  "cluster": "AI & Building | Founder & Career | Growth | Marketing | Pop Culture & Cinema",
+  "cluster": "Pop Culture & Cinema | Sport & Football | Games & Tech | Politics & Society | Culture & Opinion | AI & Building | Founder & Career | Growth | Marketing",
   "contentType": "opinion | guide | case-study | explainer",
   "tags": ["Tag1", "Tag2", "Tag3"],
   "bodyMarkdown": "The full article in Markdown. No H1. Start with the hook paragraph.",
@@ -131,8 +147,9 @@ Improve the draft; do not start over. Fix, in this order:
 1. Fidelity: remove or rewrite any personal story, number or quote not supported by the interview transcript.
 2. Hook and opening: the first 3 sentences must grab attention AND answer the core question.
 3. Voice: apply the voice rules; remove every banned phrase, filler sentence and hedge.
-4. Structure: clear ## headings, short paragraphs, a strong ending with a concrete takeaway.
-5. Discoverability: apply the discoverability rules and fix every failed check listed below.
+4. Structure: clear ## headings, short paragraphs, a strong ending that lands Amr's point.
+5. Topic: remove any business, startup, growth or marketing angle Amr did not bring up himself.
+6. Discoverability: apply the discoverability rules and fix every failed check listed below.
 
 {VOICE_RULES}
 
@@ -178,8 +195,8 @@ Return ONLY JSON:
   "angle": "2 sentences: the take and why it matters",
   "questions": ["4-5 sharp questions Mr. Blog should ask Amr in the interview"],
   "contentType": "opinion | guide | case-study | explainer",
-  "cluster": "AI & Building | Founder & Career | Growth | Marketing | Pop Culture & Cinema",
-  "tags": ["1-3 of: Growth, Marketing, Founder Notes, Strategy, AI, Product, Pop Culture"]
+  "cluster": "Pop Culture & Cinema | Sport & Football | Games & Tech | Politics & Society | Culture & Opinion | AI & Building | Founder & Career | Growth | Marketing",
+  "tags": ["1-3 short topic tags, e.g. Film, Football, Gaming, Politics, Culture, AI, Marketing"]
 }}
 """.strip()
 
@@ -191,7 +208,7 @@ per post), no hashtag spam (at most 3 hashtags, only on LinkedIn). Use only clai
 Return ONLY JSON:
 {{
   "linkedin": "LinkedIn post, 120-220 words. Line 1 is a scroll-stopping hook (under 12 words). Short lines.
-    Tell the core story or tension from the article, give 2-3 concrete takeaways, end with a question that
+    Tell the core story or tension from the article, give his 2-3 main points, end with a question that
     invites comments, then the line 'Full post: [LINK]'.",
   "xThread": ["tweet 1: the bold claim, under 260 chars", "tweet 2: the evidence or story, under 260 chars",
     "tweet 3: the takeaway + [LINK], under 260 chars"],
