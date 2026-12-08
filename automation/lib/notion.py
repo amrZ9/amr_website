@@ -658,43 +658,25 @@ def list_ideas(limit: int = 8) -> List[Dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
-# Interview session (transcript lives in a Notion page between webhook calls)
+# Interview transcripts (see lib/session.py for which page is current)
 # ---------------------------------------------------------------------------
 
-def get_session() -> Tuple[Optional[str], str]:
-    pages = find_by_slug(SESSION_SLUG)
-    if not pages:
-        return None, ""
-    # If two sessions were ever created by racing messages, merge them into the oldest.
-    primary = pages[0]["id"]
-    transcript_parts = [read_page_markdown(primary)]
-    for extra in pages[1:]:
-        extra_md = read_page_markdown(extra["id"])
-        if extra_md:
-            _append_blocks(primary, markdown_to_blocks(extra_md))
-            transcript_parts.append(extra_md)
-        archive_page(extra["id"])
-    return primary, "\n\n".join(p for p in transcript_parts if p)
-
-
-def append_session(page_id: Optional[str], speaker_lines: List[Tuple[str, str]]) -> str:
-    blocks = [
+def speaker_blocks(speaker_lines: List[Tuple[str, str]]) -> List[Dict[str, Any]]:
+    return [
         _block("paragraph", rich_text=_text_item(f"{speaker}: ", {"bold": True}) + _text_item(text, {}))
         for speaker, text in speaker_lines
         if text
     ]
-    if not page_id:
-        page = create_page(
-            "🎙 Active Interview Session (Mr. Blog)", SESSION_SLUG, "Archived", blocks, cluster="Session"
-        )
-        return page["id"]
-    _append_blocks(page_id, blocks)
-    return page_id
 
 
-def clear_session(page_id: Optional[str]) -> None:
-    if page_id:
-        archive_page(page_id)
+def append_markdown(page_id: str, markdown: str) -> None:
+    _append_blocks(page_id, markdown_to_blocks(markdown))
+
+
+def append_lines(page_id: str, speaker_lines: List[Tuple[str, str]]) -> None:
+    blocks = speaker_blocks(speaker_lines)
+    if blocks:
+        _append_blocks(page_id, blocks)
 
 
 # ---------------------------------------------------------------------------

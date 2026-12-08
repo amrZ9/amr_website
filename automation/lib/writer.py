@@ -22,7 +22,8 @@ def count_exchanges(transcript: str) -> int:
 def interview_turn(
     transcript: str, text: str, deadline: Deadline, audio: Optional[Tuple[bytes, str]] = None
 ) -> Tuple[str, str]:
-    """Returns (what Amr said, Mr. Blog's reply)."""
+    """Returns (what Amr said, Mr. Blog's reply). With no text and no audio, Mr. Blog opens,
+    resumes, or answers the last unanswered message already in the transcript."""
     posts = github.existing_posts(limit=25)
     exchanges = count_exchanges(transcript)
     if audio:
@@ -38,7 +39,9 @@ def interview_turn(
         prompts.INTERVIEWER_SYSTEM,
         prompts.interview_prompt(transcript, text, posts, exchanges),
         deadline,
-        max_seconds=45,
+        tier="chat",
+        temperature=0.9,
+        max_seconds=50,
     )
     return text, result["text"]
 

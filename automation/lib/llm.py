@@ -1,7 +1,8 @@
 """One entry point for text generation across providers.
 
 - "pro" work (writing, editing, revising): Claude first when configured, then Gemini.
-- "fast" work (interview replies, ideas, keyword seeds): Gemini first, then Claude.
+- "chat" (the interview): Claude Sonnet first when configured, then Gemini.
+- "fast" work (ideas, keyword seeds, launch posts): Gemini first, then Claude.
 Web research and voice notes stay on Gemini, which has Google Search and audio input.
 If one provider is down, overloaded or refuses, the other answers.
 """
@@ -37,13 +38,13 @@ def generate(
 
     def via_claude() -> Dict[str, Any]:
         return claude.generate(
-            system_prompt, user_prompt, deadline, fast=tier != "pro",
+            system_prompt, user_prompt, deadline, fast=tier == "fast", chat=tier == "chat",
             max_seconds=max_seconds + 30 if tier == "pro" else max_seconds,
         )
 
     order = [via_gemini]
     if claude.enabled():
-        order = [via_claude, via_gemini] if tier == "pro" else [via_gemini, via_claude]
+        order = [via_claude, via_gemini] if tier in ("pro", "chat") else [via_gemini, via_claude]
 
     errors: List[str] = []
     for attempt in order:

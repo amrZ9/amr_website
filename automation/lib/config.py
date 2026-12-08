@@ -38,7 +38,7 @@ GEMINI_PRO_MODEL = _env("GEMINI_PRO_MODEL")
 # Tried after the discovered models when one is missing, overloaded or rate-limited.
 GEMINI_FALLBACK_MODELS = [
     m.strip()
-    for m in _env("GEMINI_FALLBACK_MODELS", "gemini-flash-latest,gemini-2.5-flash,gemini-2.5-pro").split(",")
+    for m in _env("GEMINI_FALLBACK_MODELS", "gemini-flash-latest,gemini-2.5-flash").split(",")
     if m.strip()
 ]
 
@@ -47,6 +47,8 @@ GEMINI_FALLBACK_MODELS = [
 ANTHROPIC_API_KEY = _env("ANTHROPIC_API_KEY")
 CLAUDE_MODEL = _env("CLAUDE_MODEL", "claude-opus-5-5")
 CLAUDE_FAST_MODEL = _env("CLAUDE_FAST_MODEL", "claude-haiku-5-5")
+# The interview itself: a strong conversational model makes Mr. Blog a real sparring partner.
+CLAUDE_CHAT_MODEL = _env("CLAUDE_CHAT_MODEL", "claude-sonnet-5-5")
 # low | medium | high | xhigh | max: how hard Claude thinks before writing.
 CLAUDE_EFFORT = _env("CLAUDE_EFFORT", "medium")
 

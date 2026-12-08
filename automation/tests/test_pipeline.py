@@ -177,11 +177,25 @@ class GeminiModelTests(unittest.TestCase):
         with mock.patch.object(gemini, "_DISCOVERED", {"flash": ["gemini-3.8-flash"], "pro": []}), \
              mock.patch.object(gemini.config, "GEMINI_MODEL", ""), \
              mock.patch.object(gemini.time, "sleep"), \
-             mock.patch.object(gemini.requests, "post", side_effect=[busy, busy, good]) as post:
+             mock.patch.object(gemini.requests, "post", side_effect=[busy, busy, busy, good]) as post:
             result = gemini.generate("s", "u", Deadline(200))
         self.assertEqual(result["text"], "answer")
-        self.assertEqual(post.call_count, 3)
+        self.assertEqual(post.call_count, 4)
         self.assertNotEqual(result["model"], "gemini-3.8-flash")
+
+    def test_retired_model_is_skipped_and_flash_used_for_pro_work(self):
+        from lib import gemini
+        gone = mock.Mock(status_code=404, ok=False, text="models/gemini-2.5-pro is no longer available to new users")
+        good = mock.Mock(status_code=200, ok=True, **{"json.return_value": {
+            "candidates": [{"content": {"parts": [{"text": "draft"}]}}]}})
+        with mock.patch.object(gemini, "_DISCOVERED", {"flash": ["gemini-3.8-flash"], "pro": ["gemini-2.5-pro"]}), \
+             mock.patch.object(gemini, "_DEAD", set()), \
+             mock.patch.object(gemini.config, "GEMINI_PRO_MODEL", ""), \
+             mock.patch.object(gemini.requests, "post", side_effect=[gone, good]) as post:
+            result = gemini.generate("s", "u", Deadline(200), tier="pro")
+            self.assertEqual(result["model"], "gemini-3.8-flash")
+            self.assertNotIn("gemini-2.5-pro", gemini._models(None, "pro"))
+        self.assertEqual(post.call_count, 2)
 
 
 class SeoToolsTests(unittest.TestCase):

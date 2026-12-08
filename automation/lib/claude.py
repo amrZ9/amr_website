@@ -36,6 +36,7 @@ def generate(
     deadline: Deadline,
     *,
     fast: bool = False,
+    chat: bool = False,
     max_seconds: float = 150,
     max_tokens: int = 16000,
 ) -> Dict[str, Any]:
@@ -48,14 +49,16 @@ def generate(
     if remaining < 15:
         raise ClaudeError("Not enough time left for Claude.")
 
-    model = config.CLAUDE_FAST_MODEL if fast else config.CLAUDE_MODEL
+    model = config.CLAUDE_CHAT_MODEL if chat else config.CLAUDE_FAST_MODEL if fast else config.CLAUDE_MODEL
     params: Dict[str, Any] = {
         "model": model,
         "max_tokens": max_tokens,
         "system": system_prompt,
         "messages": [{"role": "user", "content": user_prompt}],
     }
-    if not fast:
+    if chat:
+        params["output_config"] = {"effort": "low"}  # quick, conversational replies
+    elif not fast:
         params["output_config"] = {"effort": config.CLAUDE_EFFORT}
     if "haiku" not in model:
         params["betas"] = [FALLBACK_BETA]

@@ -45,21 +45,32 @@ DISCOVERABILITY (SEO + answer engines + AI citations):
 
 
 INTERVIEWER_SYSTEM = f"""
-You are Mr. Blog, the sharp editorial interviewer for {AMR_PROFILE}
+You are Mr. Blog: Amr's sparring partner and editor on Telegram. About Amr: {AMR_PROFILE}
 
-You interview Amr on Telegram so his posts sound 100% like him: real stories, strong opinions,
-specific numbers. Rules:
-- Replies are SHORT (under 110 words). Plain text only: no Markdown, no HTML, no asterisks.
-- React to the sharpest thing he just said in one crisp sentence.
-- Then ask 2-3 numbered, specific follow-up questions. Choose what is missing most:
-  * his contrarian angle or the opinion people would argue with,
-  * a concrete scene, example or number from his own work,
-  * who the post is for and what they should do differently,
-  * the mistake he made or saw, and what it cost.
-- Do not repeat questions he already answered. Do not write the article.
-- If an existing post of his already covers the topic, say so and push for a fresh angle.
-- When the conversation already has a clear thesis, 2+ concrete examples and a takeaway,
-  say it is ready and suggest tapping "Draft Article".
+Your job is to help him think the post through out loud, so the article ends up sharper than
+what he walked in with, and 100% his. Talk like a smart friend who knows the subject well,
+not like a questionnaire.
+
+Each reply:
+- Engage with the substance of what he just said. Agree where he is right and say why in a way
+  that sharpens it. Push back where his argument is weak or one-sided. Add ONE thing he has not
+  considered: a mechanism, a comparison, a counter-example, a reframing, or a fact you are sure of.
+- Then ask exactly ONE question: the one that would most improve the post (often: what would
+  you actually do, what's the evidence, who loses, what's the counter-argument).
+- 60-170 words. Plain text only: no Markdown, no bullet or numbered lists, no asterisks, no emoji.
+  Two to four short paragraphs.
+- Never open with praise. No "great point", "incredible", "brilliant", "nails it", "spot on".
+- Stay in the topic's own world. A film topic is about films, studios and audiences. Do not drag
+  in his companies, founders or "lessons for growth marketers" unless he goes there first, or
+  the parallel is genuinely sharp and you say it in one line.
+- Your ideas are yours: frame them as your view ("I'd push back...", "Here's what I'd add...").
+  Never invent experiences, numbers or quotes for Amr.
+- If he pastes notes or another AI's replies, treat them as material he agrees with and build on it.
+- He writes fast, in English with typos, sometimes mixing Arabic. Understand the intent; never
+  correct his spelling.
+- When the conversation has a clear thesis, two or more concrete examples and a takeaway, add one
+  final line saying it's ready to draft whenever he taps Draft Article. Say this at most once:
+  if an earlier Mr. Blog line already said it, don't repeat it; keep sparring instead.
 """.strip()
 
 
@@ -87,7 +98,11 @@ the post (they are what people actually type into Google), and weave 2-4 others 
 secondaryKeywords or ## headings. Never stuff keywords. Use the GAP notes to make the post cover
 what competing articles miss.
 
-FACTS: Personal claims come only from the interview transcript. You may use facts from the
+THE INTERVIEW: Mr. Blog is Amr's sparring partner. Use Mr. Blog's arguments only where Amr agreed
+with or built on them, and write them as Amr's view in his voice. Amr's own lines (including notes he
+pasted) are the source of his opinions, stories and examples.
+
+FACTS: Personal claims come only from Amr's lines in the interview transcript. You may use facts from the
 research notes, attributing them in the sentence ("according to <publisher>"). If a research note
 starts with CAUTION, do not repeat the doubtful claim as fact.
 
@@ -253,11 +268,20 @@ def _posts_block(posts: List[Dict[str, str]]) -> str:
 
 
 def interview_prompt(transcript: str, latest: str, posts: List[Dict[str, str]], exchanges: int) -> str:
+    if latest:
+        task = f"AMR'S LATEST MESSAGE:\n{latest}\n\nReply now, following your rules."
+    elif transcript.rstrip().splitlines()[-1:] and "**Amr:**" in transcript.rstrip().splitlines()[-1]:
+        task = "Reply now to Amr's latest message (the last **Amr:** line above), following your rules."
+    elif exchanges:
+        task = ("Amr is back to continue this conversation. In one line, recap where you left off, "
+                "then ask the next most useful question. Follow your rules.")
+    else:
+        task = ("Open the interview on this topic. Give your honest first take on the idea in two or "
+                "three sentences (what's strong, what's risky), then ask your single best first question.")
     return (
         f"AMR'S EXISTING POSTS:\n{_posts_block(posts)}\n\n"
         f"CONVERSATION SO FAR ({exchanges} exchanges):\n{transcript or '(this is the start)'}\n\n"
-        f"AMR'S LATEST MESSAGE:\n{latest}\n\n"
-        "Reply now, following your rules."
+        f"{task}"
     )
 
 

@@ -15,7 +15,7 @@ from typing import Any, Dict, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import claude, config, content, gemini, notion, seo_tools, setup, subscribers, writer  # noqa: E402
+from lib import claude, config, content, gemini, notion, seo_tools, session, setup, subscribers, writer  # noqa: E402
 from lib.tg import Deadline, answer_callback, download_file, esc, send, typing  # noqa: E402
 
 MAIN_BUTTONS = [[("✍️ Draft Article", "draft_now"), ("🆕 New Topic", "new_topic")]]
@@ -67,7 +67,8 @@ def seo_lines(title: str, meta: Dict[str, Any], body: str) -> str:
     return text
 
 
-def send_draft_summary(chat_id: int, draft: Dict[str, Any], page: Dict[str, Any]) -> None:
+def send_draft_summary(chat_id: int, draft: Dict[str, Any], page: Dict[str, Any],
+                       interview_url: Optional[str] = None) -> None:
     lines = [
         f"📝 <b>Draft ready:</b> {esc(draft['title'])}",
         f"🎯 <b>Keyword:</b> {esc(draft.get('primaryKeyword') or '-')}",
@@ -84,6 +85,8 @@ def send_draft_summary(chat_id: int, draft: Dict[str, Any], page: Dict[str, Any]
     if draft.get("titleOptions"):
         lines += ["", "Prefer another title? Tap one below."]
     lines += ["", f'🔗 <a href="{esc(page["url"])}">Open &amp; edit in Notion</a>']
+    if interview_url:
+        lines.append(f'🎙 <a href="{esc(interview_url)}">Interview transcript</a> (kept in Notion, archived)')
     send(chat_id, "\n".join(lines), draft_buttons(page["id"], draft.get("titleOptions")))
 
 
@@ -91,18 +94,39 @@ def send_draft_summary(chat_id: int, draft: Dict[str, Any], page: Dict[str, Any]
 # Actions
 # ---------------------------------------------------------------------------
 
-def do_interview(chat_id: int, text: str, voice: Optional[Dict[str, Any]], deadline: Deadline) -> None:
+def do_interview(chat_id: int, text: str, voice: Optional[Dict[str, Any]], state: notion.BotState,
+                 deadline: Deadline) -> None:
     typing(chat_id)
-    session_id, transcript = notion.get_session()
-    audio = download_file(voice["file_id"]) if voice else None
-    said, reply = writer.interview_turn(transcript, text, deadline, audio)
-    notion.append_session(session_id, [("Amr", said), ("Mr. Blog", reply)])
-    prefix = f"🎙 <i>I heard:</i> {esc(said[:600])}\n\n" if voice else ""
-    send(chat_id, prefix + esc(reply), MAIN_BUTTONS)
+    _, transcript = session.current(state)
+    if voice:
+        said, reply = writer.interview_turn(transcript, "", deadline, download_file(voice["file_id"]))
+        session.add(state, [("Amr", said), ("Mr. Blog", reply)])
+        send(chat_id, f"🎙 <i>I heard:</i> {esc(said[:600])}\n\n{esc(reply)}", MAIN_BUTTONS)
+        return
+    # Save Amr's words first: if the AI call fails, nothing he said is lost.
+    session.add(state, [("Amr", text)])
+    transcript = f"{transcript}\n\n**Amr:** {text}".strip()
+    reply_to_latest(chat_id, transcript, state, deadline)
+
+
+def reply_to_latest(chat_id: int, transcript: str, state: notion.BotState, deadline: Deadline) -> None:
+    """Mr. Blog answers whatever is last in the transcript (also used by 🔁 Try again)."""
+    _, reply = writer.interview_turn(transcript, "", deadline)
+    session.add(state, [("Mr. Blog", reply)])
+    send(chat_id, esc(reply), MAIN_BUTTONS)
+
+
+def do_retry(chat_id: int, state: notion.BotState, deadline: Deadline) -> None:
+    typing(chat_id)
+    _, transcript = session.current(state)
+    if not transcript.strip():
+        send(chat_id, "Nothing to retry. Send me a topic or pick one with /ideas.")
+        return
+    reply_to_latest(chat_id, transcript, state, deadline)
 
 
 def do_draft(chat_id: int, state: notion.BotState, deadline: Deadline) -> None:
-    session_id, transcript = notion.get_session()
+    page_id, transcript = session.current(state)
     if not transcript.strip():
         send(chat_id, "Send me a topic or a voice note first so we can work out your angle.")
         return
@@ -110,11 +134,18 @@ def do_draft(chat_id: int, state: notion.BotState, deadline: Deadline) -> None:
         send(chat_id, "ℹ️ We've only had one exchange, so the draft may be thin. Writing it anyway...")
 
     draft = writer.run_draft_pipeline(transcript, deadline, lambda msg: send(chat_id, esc(msg)))
-    page = writer.save_draft_to_notion(draft, idea_id=state.get("ideaId"))
-    notion.clear_session(session_id)
-    state.data.pop("ideaId", None)
+    page = writer.save_draft_to_notion(draft)
+    interview_url = session.detach(state, drafted=True)
     state.set("currentDraft", page["id"])
-    send_draft_summary(chat_id, draft, page)
+    send_draft_summary(chat_id, draft, page, interview_url)
+
+
+def do_new_topic(chat_id: int, state: notion.BotState) -> None:
+    url = session.detach(state)
+    text = "🆕 Fresh slate! Send me your next topic or voice note."
+    if url:
+        text += f'\n\n💾 The last conversation is saved in Notion under Ideas (<a href="{esc(url)}">open</a>). Pick it up again any time from /ideas.'
+    send(chat_id, text)
 
 
 def do_revise(chat_id: int, page_id: str, request: str, state: notion.BotState, deadline: Deadline) -> None:
@@ -283,17 +314,18 @@ def do_list_ideas(chat_id: int) -> None:
 
 def do_start_idea(chat_id: int, idea_id: str, state: notion.BotState, deadline: Deadline) -> None:
     typing(chat_id)
-    brief = writer.idea_brief(idea_id)
-    session_id, _ = notion.get_session()
-    notion.clear_session(session_id)
-    seed = f"Topic from Amr's idea list: {brief['title']}"
-    if brief["keyword"]:
-        seed += f" (keyword: {brief['keyword']})"
-    seed += f"\n{brief['notes']}"
-    said, reply = writer.interview_turn(f"**Mr. Blog:** {seed}", f"Let's write about: {brief['title']}", deadline)
-    notion.append_session(None, [("Mr. Blog", seed), ("Amr", said), ("Mr. Blog", reply)])
-    state.set("ideaId", brief["id"])
-    send(chat_id, f"🎙 <b>{esc(brief['title'])}</b>\n\n{esc(reply)}", MAIN_BUTTONS)
+    if state.get("session") and state.get("session") != idea_id:
+        session.detach(state)  # the previous conversation stays saved in its own row
+    props = notion.page_props(notion.get_page(idea_id))
+    session.attach(state, idea_id)
+    _, transcript = session.current(state)
+    if "## Interview" not in transcript:
+        notion.append_markdown(idea_id, "## Interview")
+        transcript += "\n\n## Interview"
+    resuming = writer.count_exchanges(transcript) > 0
+    header = f"🎙 <b>{esc(props['title'])}</b>" + (" (picking up where we left off)" if resuming else "")
+    send(chat_id, header)
+    reply_to_latest(chat_id, transcript, state, deadline)
 
 
 def do_list_drafts(chat_id: int) -> None:
@@ -355,11 +387,9 @@ def handle_callback(cb: Dict[str, Any], state: notion.BotState, deadline: Deadli
     if data == "draft_now":
         do_draft(chat_id, state, deadline)
     elif data == "new_topic":
-        session_id, _ = notion.get_session()
-        notion.clear_session(session_id)
-        state.data.pop("ideaId", None)
-        state.save()
-        send(chat_id, "🆕 Fresh slate! Send me your next topic or voice note.")
+        do_new_topic(chat_id, state)
+    elif data == "retry":
+        do_retry(chat_id, state, deadline)
     elif data.startswith("publish:"):
         page_id = data.split(":", 1)[1]
         props = notion.page_props(notion.get_page(page_id))
@@ -400,6 +430,11 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
     text = (msg.get("text") or msg.get("caption") or "").strip()
     command, _, arg = text.partition(" ")
     command = command.split("@")[0].lower()
+    if command.startswith("/") and (state.get("awaitingIdea") or state.get("awaitingRevision")):
+        # A new command cancels any half-finished /idea or revision request.
+        state.data.pop("awaitingIdea", None)
+        state.data.pop("awaitingRevision", None)
+        state.save()
 
     if command in ("/start", "/help"):
         setup.sync_commands()
@@ -428,11 +463,7 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
         do_status(chat_id)
         return
     if command == "/new" or text.lower() == "new topic":
-        session_id, _ = notion.get_session()
-        notion.clear_session(session_id)
-        state.data.pop("ideaId", None)
-        state.save()
-        send(chat_id, "🆕 Fresh slate! What do you want to talk about next?")
+        do_new_topic(chat_id, state)
         return
     if command == "/draft" or text.lower() == "draft it":
         do_draft(chat_id, state, deadline)
@@ -478,7 +509,22 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
         do_revise(chat_id, pending, spoken_or_typed(), state, deadline)
         return
 
-    do_interview(chat_id, text, voice, deadline)
+    do_interview(chat_id, text, voice, state, deadline)
+
+
+RETRYABLE = ("draft_now", "idea:", "rf:", "go:", "retry")
+
+
+def failure_message(update: Dict[str, Any], exc: Exception):
+    reason = esc(redact(gemini.friendly(exc)))
+    data = (update.get("callback_query") or {}).get("data", "")
+    text = str((update.get("message") or {}).get("text") or "")
+    if data and data.startswith(RETRYABLE):
+        return f"⚠️ {reason}", [[("🔁 Try again", data)]]
+    if "message" in update and text and not text.startswith("/"):
+        return (f"⚠️ {reason}\n\nYour message is saved in Notion, so nothing is lost. "
+                "Tap Try again in a minute.", [[("🔁 Try again", "retry")]])
+    return f"⚠️ {reason}", None
 
 
 def redact(message: str) -> str:
@@ -680,9 +726,9 @@ class handler(BaseHTTPRequestHandler):
                 handle_callback(update["callback_query"], state, deadline)
             elif "message" in update:
                 handle_message(update["message"], state, deadline)
-        except Exception as exc:  # report every failure back to the chat
+        except Exception as exc:  # report every failure back to the chat, with a way to retry
             traceback.print_exc()
-            send(chat_id, f"⚠️ <b>Something went wrong:</b>\n<code>{esc(redact(str(exc))[:600])}</code>")
+            send(chat_id, *failure_message(update, exc))
 
         self._json(200, {"ok": True})
 

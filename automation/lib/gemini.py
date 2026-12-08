@@ -25,6 +25,8 @@ class GeminiError(RuntimeError):
 
 
 _DISCOVERED: Optional[Dict[str, List[str]]] = None
+# Models this key cannot use (404 / "no longer available"): skipped for the life of the instance.
+_DEAD: set = set()
 
 
 def _version_key(name: str) -> Tuple[float, int]:
@@ -67,17 +69,18 @@ def discover_models() -> Dict[str, List[str]]:
 
 
 def _models(primary: Optional[str], tier: str) -> List[str]:
-    """Order: the requested model, configured models, the best discovered models, then
-    the other tier as a last resort (a flash answer beats no answer)."""
+    """Order: the requested and configured models, the best discovered models of this tier,
+    then the best of the other tier (a flash answer beats no answer), then static fallbacks.
+    Models already known to be unavailable to this key are skipped."""
     found = discover_models()
     other = "flash" if tier == "pro" else "pro"
     configured = [config.GEMINI_PRO_MODEL] if tier == "pro" else [config.GEMINI_MODEL]
-    candidates = [primary, *configured, *found[tier][:3], *config.GEMINI_FALLBACK_MODELS, *found[other][:1]]
+    candidates = [primary, *configured, *found[tier][:2], *found[other][:2], *config.GEMINI_FALLBACK_MODELS]
     ordered: List[str] = []
     for model in candidates:
-        if model and model not in ordered:
+        if model and model not in ordered and model not in _DEAD:
             ordered.append(model)
-    return ordered
+    return ordered[:6]
 
 
 def generate(
@@ -119,10 +122,10 @@ def generate(
 
     attempts = 0
     for name in _models(model, tier):
-        if attempts >= 5:
+        if attempts >= 9:
             break
         resp = None
-        for retry in range(2):
+        for retry in range(3):
             remaining = deadline.remaining() - 8  # leave time to report back to Telegram
             if remaining < 8:
                 raise GeminiError("Ran out of time before Gemini answered. Try again, or use a shorter conversation.")
@@ -137,11 +140,17 @@ def generate(
             except requests.RequestException as exc:
                 last_error, resp = f"{name}: {exc}", None
                 break
-            if resp.status_code in RETRY_SAME_STATUSES and retry == 0 and deadline.remaining() > 40:
-                time.sleep(2)
+            # Overloaded: wait and try the same model again (2s, then 5s) while there is time.
+            if resp.status_code in RETRY_SAME_STATUSES and retry < 2 and deadline.remaining() > 45:
+                time.sleep(2 if retry == 0 else 5)
                 continue
             break
         if resp is None:
+            continue
+        if resp.status_code in (400, 403, 404) and _unavailable(resp.text):
+            _DEAD.add(name)
+            last_error = f"{name} is not available to this key"
+            print(f"[gemini] {last_error}")
             continue
         if resp.status_code in FALLBACK_STATUSES:
             last_error = f"{name} → {resp.status_code}: {resp.text[:200]}"
@@ -168,6 +177,21 @@ def generate(
         return {"text": text.strip(), "sources": sources, "model": name}
 
     raise GeminiError(f"All Gemini models failed. Last error: {last_error}")
+
+
+def _unavailable(body: str) -> bool:
+    text = body.lower()
+    return any(s in text for s in ("not found", "no longer available", "is not supported", "not available"))
+
+
+def friendly(exc: Exception) -> str:
+    """Short, human error text for Telegram instead of raw API JSON."""
+    text = str(exc)
+    if "503" in text or "high demand" in text.lower() or "UNAVAILABLE" in text:
+        return "Google's Gemini models are overloaded right now (their side, not yours)."
+    if "429" in text:
+        return "Gemini's rate limit was hit. Wait a minute."
+    return text[:300]
 
 
 def parse_json(text: str) -> Dict[str, Any]:
