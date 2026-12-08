@@ -15,7 +15,7 @@ from typing import Any, Dict, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import claude, config, content, gemini, notion, seo_tools, session, setup, subscribers, writer  # noqa: E402
+from lib import claude, config, content, gemini, notion, prompts, seo_tools, session, setup, subscribers, writer  # noqa: E402
 from lib.tg import Deadline, answer_callback, download_file, esc, send, typing  # noqa: E402
 
 MAIN_BUTTONS = [[("✍️ Draft Article", "draft_now"), ("🆕 New Topic", "new_topic")]]
@@ -49,7 +49,8 @@ HELP_TEXT = (
 # ---------------------------------------------------------------------------
 
 def draft_buttons(page_id: str, title_options: Optional[list] = None):
-    rows = [[("🚀 Publish", f"publish:{page_id}"), ("✏️ Revise", f"revise:{page_id}")]]
+    rows = [[("🚀 Publish", f"publish:{page_id}"), ("✏️ Revise", f"revise:{page_id}")],
+            [("🔄 Rewrite", f"rw:{page_id}"), ("📏 Longer", f"long:{page_id}")]]
     for idx, option in enumerate((title_options or [])[:2]):
         label = option if len(option) <= 40 else option[:38] + "…"
         rows.append([(f"🔤 {label}", f"t:{idx}:{page_id}")])
@@ -143,7 +144,7 @@ def do_draft(chat_id: int, state: notion.BotState, deadline: Deadline) -> None:
         send(chat_id, "ℹ️ We've only had one exchange, so the draft may be thin. Writing it anyway...")
 
     draft = writer.run_draft_pipeline(transcript, deadline, lambda msg: send(chat_id, esc(msg)))
-    page = writer.save_draft_to_notion(draft)
+    page = writer.save_draft_to_notion(draft, interview_id=page_id)
     interview_url = session.detach(state, drafted=True)
     state.set("currentDraft", page["id"])
     send_draft_summary(chat_id, draft, page, interview_url)
@@ -157,14 +158,35 @@ def do_new_topic(chat_id: int, state: notion.BotState) -> None:
     send(chat_id, text)
 
 
+def do_rewrite(chat_id: int, page_id: str, state: notion.BotState, deadline: Deadline) -> None:
+    send(chat_id, "🔄 Writing it again from scratch...")
+    result = writer.rewrite_draft(page_id, deadline, lambda msg: send(chat_id, esc(msg)))
+    if result["mode"] == "pipeline":
+        state.set("currentDraft", result["page"]["id"])
+        send_draft_summary(chat_id, result["draft"], result["page"])
+        return
+    show_revision(chat_id, result, state, "🔄 <b>Rewritten:</b>")
+
+
+def do_longer(chat_id: int, page_id: str, state: notion.BotState, deadline: Deadline) -> None:
+    send(chat_id, "📏 Writing a longer, deeper version (this takes a minute or two)...")
+    result = writer.revise_draft(page_id, prompts.LONGER_REQUEST, deadline)
+    show_revision(chat_id, result, state, "📏 <b>Longer version:</b>")
+
+
 def do_revise(chat_id: int, page_id: str, request: str, state: notion.BotState, deadline: Deadline) -> None:
     send(chat_id, "✏️ Revising the draft (your Notion edits are kept)...")
     result = writer.revise_draft(page_id, request, deadline)
+    show_revision(chat_id, result, state, "✅ <b>Revised:</b>")
+
+
+def show_revision(chat_id: int, result: Dict[str, Any], state: notion.BotState, heading: str) -> None:
     page = result["page"]
     state.data.pop("awaitingRevision", None)
     state.set("currentDraft", page["id"])
     lines = [
-        f"✅ <b>Revised:</b> {esc(result['title'])}",
+        f"{heading} {esc(result['title'])}",
+        f"📏 {content.word_count(result['body'])} words",
         esc(result["summary"]),
         "",
         seo_lines(result["title"], result["meta"], result["body"]),
@@ -421,6 +443,10 @@ def handle_callback(cb: Dict[str, Any], state: notion.BotState, deadline: Deadli
         do_refresh(chat_id, data.split(":", 1)[1], state, deadline)
     elif data.startswith("idea:"):
         do_start_idea(chat_id, data.split(":", 1)[1], state, deadline)
+    elif data.startswith("rw:"):
+        do_rewrite(chat_id, data.split(":", 1)[1], state, deadline)
+    elif data.startswith("long:"):
+        do_longer(chat_id, data.split(":", 1)[1], state, deadline)
     elif data.startswith("revise:"):
         state.set("awaitingRevision", data.split(":", 1)[1])
         send(chat_id, "✏️ What should I change? Send text or a voice note (e.g. \"punchier intro, "
@@ -545,7 +571,7 @@ def incoming_attachment(msg: Dict[str, Any]):
     return "unsupported"
 
 
-RETRYABLE = ("draft_now", "idea:", "rf:", "go:", "retry")
+RETRYABLE = ("draft_now", "idea:", "rf:", "go:", "retry", "rw:", "long:")
 
 
 def failure_message(update: Dict[str, Any], exc: Exception):

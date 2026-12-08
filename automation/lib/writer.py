@@ -176,13 +176,17 @@ def draft_columns(draft: Dict[str, Any], body: str) -> Dict[str, Any]:
     }
 
 
-def save_draft_to_notion(draft: Dict[str, Any], idea_id: Optional[str] = None) -> Dict[str, Any]:
+def save_draft_to_notion(draft: Dict[str, Any], idea_id: Optional[str] = None,
+                         interview_id: Optional[str] = None) -> Dict[str, Any]:
     blocks = notion.markdown_to_blocks(draft["bodyMarkdown"])
+    meta = draft_meta(draft)
+    if interview_id:  # lets 🔄 Rewrite start again from the conversation
+        meta["interviewId"] = interview_id
     page = notion.create_page(
         draft["title"], draft["slug"], "Draft", blocks,
         primary_keyword=draft.get("primaryKeyword", ""),
         cluster=draft.get("cluster", ""),
-        meta=draft_meta(draft),
+        meta=meta,
         icon="📝",
         extra=draft_columns(draft, draft["bodyMarkdown"]),
     )
@@ -197,6 +201,27 @@ def save_draft_to_notion(draft: Dict[str, Any], idea_id: Optional[str] = None) -
 # ---------------------------------------------------------------------------
 # Revisions (works on the live Notion page, so Amr's manual edits are kept)
 # ---------------------------------------------------------------------------
+
+def rewrite_draft(page_id: str, deadline: Deadline, progress) -> Dict[str, Any]:
+    """Write the post again from scratch. From the original interview when we have it (full
+    keyword research, research and editor pass), otherwise from the current draft."""
+    props = notion.page_props(notion.get_page(page_id))
+    interview_id = props["meta"].get("interviewId")
+    transcript = ""
+    if interview_id:
+        try:
+            transcript = notion.read_page_markdown(interview_id)
+        except RuntimeError as exc:
+            print(f"[rewrite] interview {interview_id} unreadable: {exc}")
+    if not transcript.strip():
+        progress("✍️ Rewriting from the current draft...")
+        result = revise_draft(page_id, prompts.FULL_REWRITE_REQUEST, deadline)
+        return {"mode": "revise", **result}
+    draft = run_draft_pipeline(transcript, deadline, progress)
+    page = save_draft_to_notion(draft, interview_id=interview_id)
+    notion.archive_page(page_id)
+    return {"mode": "pipeline", "draft": draft, "page": page}
+
 
 def revise_draft(page_id: str, request: str, deadline: Deadline) -> Dict[str, Any]:
     props = notion.page_props(notion.get_page(page_id))

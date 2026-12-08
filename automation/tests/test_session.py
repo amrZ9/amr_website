@@ -137,3 +137,46 @@ class AttachmentTests(unittest.TestCase):
         text, buttons = telegram.failure_message(update, RuntimeError("429"))
         self.assertIn("saved in Notion", text)
         self.assertTrue(buttons)
+
+
+class RewriteAndLongerTests(unittest.TestCase):
+    def test_draft_buttons_offer_rewrite_and_longer(self):
+        flat = [data for row in telegram.draft_buttons("p" * 36) for _, data in row]
+        self.assertIn("rw:" + "p" * 36, flat)
+        self.assertIn("long:" + "p" * 36, flat)
+        self.assertTrue(all(len(d.encode()) <= 64 for d in flat))
+
+    def test_rewrite_starts_again_from_the_interview(self):
+        from lib import writer
+        props = {"meta": {"interviewId": "iv1"}}
+        draft = {"title": "T", "slug": "t", "bodyMarkdown": "x"}
+        with mock.patch.object(writer.notion, "get_page", return_value={}), \
+             mock.patch.object(writer.notion, "page_props", return_value=props), \
+             mock.patch.object(writer.notion, "read_page_markdown", return_value="**Amr:** Dune vs Doomsday") as read, \
+             mock.patch.object(writer, "run_draft_pipeline", return_value=draft) as pipe, \
+             mock.patch.object(writer, "save_draft_to_notion", return_value={"id": "new"}) as save, \
+             mock.patch.object(writer.notion, "archive_page") as archive:
+            result = writer.rewrite_draft("old", Deadline(280), lambda m: None)
+        read.assert_called_once_with("iv1")
+        self.assertIn("Dune vs Doomsday", pipe.call_args.args[0])
+        self.assertEqual(save.call_args.kwargs["interview_id"], "iv1")
+        archive.assert_called_once_with("old")
+        self.assertEqual(result["mode"], "pipeline")
+
+    def test_rewrite_without_interview_rewrites_the_draft(self):
+        from lib import writer
+        with mock.patch.object(writer.notion, "get_page", return_value={}), \
+             mock.patch.object(writer.notion, "page_props", return_value={"meta": {}}), \
+             mock.patch.object(writer, "revise_draft", return_value={"page": {"id": "n"}}) as revise:
+            result = writer.rewrite_draft("old", Deadline(280), lambda m: None)
+        self.assertEqual(revise.call_args.args[1], prompts.FULL_REWRITE_REQUEST)
+        self.assertEqual(result["mode"], "revise")
+
+    def test_longer_button_asks_for_a_longer_version(self):
+        result = {"page": {"id": "n", "url": "u"}, "title": "T", "body": "word " * 2500,
+                  "summary": "Expanded.", "meta": {}}
+        with mock.patch.object(telegram.writer, "revise_draft", return_value=result) as revise, \
+             mock.patch.object(telegram, "send") as send:
+            telegram.do_longer(111, "old", FakeState(), Deadline(280))
+        self.assertEqual(revise.call_args.args[1], prompts.LONGER_REQUEST)
+        self.assertIn("2500 words", send.call_args.args[1])

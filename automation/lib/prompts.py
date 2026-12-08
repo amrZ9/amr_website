@@ -56,7 +56,8 @@ DISCOVERABILITY (SEO + answer engines + AI citations):
 - Link to 1-3 of Amr's existing posts when relevant, using the relative URLs provided
   (e.g. [anchor text](/blog/slug)). Never invent URLs. Link to /about or /projects when he mentions
   his background or ventures.
-- Length: 900-1600 words unless the material is genuinely thin; never pad.
+- Length: 1400-2200 words. Go deep: context, the strongest counter-argument, concrete examples and
+  facts from the topic's world. Shorter only if the material is genuinely thin; never pad or repeat.
 """.strip()
 
 
@@ -343,6 +344,22 @@ def editor_prompt(draft: Dict[str, Any], transcript: str, failed_checks: List[st
         f"INTERVIEW TRANSCRIPT (the only source for personal claims):\n{transcript}\n\n"
         f"DRAFT JSON:\n{json.dumps(draft, ensure_ascii=False)}"
     )
+
+
+LONGER_REQUEST = (
+    "Write a longer, deeper version of this post: about 2,200-3,000 words. Expand every section with more "
+    "analysis, context, examples and facts from the topic's own world (only facts you are sure of, and say "
+    "where they come from). Add new ## sections where there is more to say, such as the history behind it, "
+    "the strongest counter-argument and Amr's answer to it, or what happens next. Keep Amr's opinions, "
+    "voice, title and the order of his argument. No padding, no repeating the same point."
+)
+
+FULL_REWRITE_REQUEST = (
+    "Rewrite this post from scratch as a stronger piece on the same topic with the same opinions: a sharper "
+    "hook, a clearer argument and better examples from the topic's own world, written like someone who knows "
+    "that field. Remove any business, startup, growth or marketing angle that is not essential to the topic. "
+    "Keep it 1,400-2,200 words. You may change the title and structure."
+)
 
 
 def revise_prompt(title: str, description: str, body: str, request: str) -> str:
