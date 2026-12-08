@@ -260,3 +260,15 @@ class NotionColumnTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LiteFallbackTests(unittest.TestCase):
+    def test_lite_models_are_last_resort(self):
+        from lib import gemini
+        with mock.patch.object(gemini, "_DISCOVERED", {"flash": ["gemini-3.8-flash"], "pro": [], "lite": ["gemini-3.8-flash-lite"]}), \
+             mock.patch.object(gemini, "_DEAD", set()), mock.patch.object(gemini, "_EXHAUSTED", {}), \
+             mock.patch.object(gemini.config, "GEMINI_MODEL", ""):
+            models = gemini._models(None, "flash")
+        self.assertEqual(models[0], "gemini-3.8-flash")
+        self.assertIn("gemini-3.8-flash-lite", models)
+        self.assertGreater(models.index("gemini-3.8-flash-lite"), models.index("gemini-3.8-flash"))

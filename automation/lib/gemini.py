@@ -54,7 +54,7 @@ def discover_models() -> Dict[str, List[str]]:
     global _DISCOVERED
     if _DISCOVERED is not None:
         return _DISCOVERED
-    found: Dict[str, List[str]] = {"flash": [], "pro": []}
+    found: Dict[str, List[str]] = {"flash": [], "pro": [], "lite": []}
     try:
         resp = requests.get(
             f"{BASE}/models", params={"pageSize": 1000},
@@ -67,7 +67,9 @@ def discover_models() -> Dict[str, List[str]]:
                 continue
             if not name.startswith("gemini-") or any(tag in name for tag in NOT_TEXT_MODELS):
                 continue
-            if "flash" in name and "lite" not in name:
+            if "flash" in name and "lite" in name:
+                found["lite"].append(name)
+            elif "flash" in name:
                 found["flash"].append(name)
             elif "pro" in name:
                 found["pro"].append(name)
@@ -86,12 +88,15 @@ def _models(primary: Optional[str], tier: str) -> List[str]:
     found = discover_models()
     other = "flash" if tier == "pro" else "pro"
     configured = [config.GEMINI_PRO_MODEL] if tier == "pro" else [config.GEMINI_MODEL]
-    candidates = [primary, *configured, *found[tier][:2], *found[other][:2], *config.GEMINI_FALLBACK_MODELS]
+    # Flash-Lite comes last: weaker, but each model has its own free daily allowance,
+    # so it keeps Mr. Blog answering after the bigger models' quotas run out.
+    lite = [*found.get("lite", [])[:2], "gemini-flash-lite-latest"]
+    candidates = [primary, *configured, *found[tier][:2], *found[other][:2], *config.GEMINI_FALLBACK_MODELS, *lite]
     ordered: List[str] = []
     for model in candidates:
         if model and model not in ordered and model not in _DEAD and not _exhausted(model):
             ordered.append(model)
-    return ordered[:6]
+    return ordered[:8]
 
 
 def generate(
@@ -136,7 +141,7 @@ def generate(
     if not names and _EXHAUSTED:
         raise GeminiError("All Gemini models failed. Last error: 429 daily quota")
     for name in names:
-        if attempts >= 9:
+        if attempts >= 10:
             break
         resp = None
         for retry in range(3):
