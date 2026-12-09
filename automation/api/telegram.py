@@ -8,15 +8,16 @@ Telegram (text / voice) → interview (Gemini, Claude as backup) → keyword res
 import hmac
 import json
 import re
+import time
 import os
 import sys
 import traceback
 from http.server import BaseHTTPRequestHandler
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import claude, config, content, gemini, notion, photos, prompts, seo_tools, session, setup, subscribers, writer  # noqa: E402
+from lib import claude, config, content, files, gemini, notion, photos, prompts, seo_tools, session, setup, subscribers, writer  # noqa: E402
 from lib.tg import Deadline, answer_callback, download_file, esc, send, send_photo, typing  # noqa: E402
 
 MAIN_BUTTONS = [[("✍️ Draft Article", "draft_now"), ("🆕 New Topic", "new_topic")],
@@ -31,6 +32,7 @@ HELP_TEXT = (
     "1. Send a topic as text or a <b>voice note</b> (or pick a saved idea with /ideas). "
     "I'll ask sharp follow-ups. Photos, screenshots and PDFs work too.\n"
     "   Talked it over with another AI? Tap <b>📋 Paste notes</b> and paste it all (or send a .txt file).\n"
+    "   Files to keep? Send any file with \"upload this under the Dune idea\" and I'll put it in Notion.\n"
     "2. Tap <b>✍️ Draft Article</b> when you've said enough. I check what's happening around the topic and send "
     "a one-screen <b>brief</b> (your take, why now, the payoff). Fix it if it's off, then tap <b>✍️ Write it</b>.\n"
     "   I write by your writing guide in Notion (\"✍️ How Mr. Blog writes\"), and learn from your edits.\n"
@@ -254,6 +256,83 @@ def do_choose_cover(chat_id: int, idx: int, state: notion.BotState) -> None:
     state.set("photos", {**choice, "credit": credit})
     send(chat_id, "✅ Cover set in Notion. The photo credit its license asks for is at the end of the post.",
          draft_buttons(page_id))
+
+
+def file_targets(state: notion.BotState) -> List[Dict[str, str]]:
+    """Ideas and drafts a file can go to, the current conversation first."""
+    targets: List[Dict[str, str]] = []
+    current = state.get("session")
+    if current:
+        try:
+            targets.append({"id": current, "title": notion.page_props(notion.get_page(current))["title"]})
+        except RuntimeError:
+            pass
+    for page in notion.list_ideas(limit=15) + notion.recent_drafts(limit=5):
+        props = notion.page_props(page)
+        if props["id"] not in (t["id"] for t in targets):
+            targets.append({"id": props["id"], "title": props["title"]})
+    return targets
+
+
+def do_upload(chat_id: int, att: Dict[str, Any], text: str, state: notion.BotState) -> None:
+    """Save a file Amr sent into the idea he named, or ask which one."""
+    targets = file_targets(state)
+    target = files.pick_target(text, targets, state.get("session"))
+    if target:
+        save_file(chat_id, att, target, text, state)
+        return
+    state.set("pendingFile", {**att, "caption": text, "options": [t["id"] for t in targets[:8]],
+                              "titles": [t["title"] for t in targets[:8]]})
+    rows = []
+    for idx, t in enumerate(targets[:8]):
+        label = t["title"] if len(t["title"]) <= 44 else t["title"][:42] + "…"
+        rows.append([(f"💡 {label}", f"up:{idx}")])
+    rows.append([("🆕 Save it as a new idea", "up:new")])
+    send(chat_id, f"📎 Where should I save <b>{esc(att['name'])}</b>?", rows)
+
+
+def do_choose_upload(chat_id: int, choice: str, state: notion.BotState) -> None:
+    pending = state.get("pendingFile") or {}
+    if not pending.get("file_id"):
+        send(chat_id, "That file request expired. Send the file again and tell me where it goes.")
+        return
+    if choice == "new":
+        title = content.one_line(pending.get("caption") or "") or pending["name"]
+        page = notion.create_page(title[:120], "", "Idea", [], icon="💡", extra={"Priority": "Medium"})
+        target = {"id": page["id"], "title": title[:120]}
+    else:
+        idx = int(choice)
+        options, titles = pending.get("options") or [], pending.get("titles") or []
+        if idx >= len(options):
+            send(chat_id, "That option expired. Send the file again.")
+            return
+        target = {"id": options[idx], "title": titles[idx]}
+    save_file(chat_id, pending, target, pending.get("caption") or "", state)
+
+
+def save_file(chat_id: int, att: Dict[str, Any], target: Dict[str, str], caption: str,
+              state: notion.BotState) -> None:
+    if att.get("size", 0) > files.MAX_BYTES:
+        send(chat_id, "⚠️ That file is over 20 MB, and Telegram doesn't let bots download files that big. "
+                      "Add it in Notion directly, or send a smaller version.")
+        return
+    typing(chat_id)
+    data, guessed = download_file(att["file_id"])
+    mime = att.get("mime") if att.get("mime") not in (None, "", "application/octet-stream") else guessed
+    try:
+        upload_id = notion.upload_file(data, att["name"], mime or "application/octet-stream")
+        notion.attach_file(target["id"], upload_id, mime or "", caption=caption, name=att["name"])
+    except RuntimeError as exc:
+        print(f"[upload] {exc}")
+        hint = (" Free Notion workspaces only accept files up to 5 MB." if len(data) > 5 * 1024 * 1024
+                else " Notion may not accept this file type.")
+        send(chat_id, f"⚠️ Notion didn't take the file.{hint} You can drag it into the page yourself.")
+        return
+    state.data.pop("pendingFile", None)
+    state.data.pop("lastFile", None)
+    state.save()
+    send(chat_id, f'📎 Saved <b>{esc(att["name"])}</b> to <b>{esc(target["title"])}</b> in Notion. '
+                  f'<a href="{esc(notion.page_url(target["id"]))}">Open it</a>')
 
 
 def do_start_paste(chat_id: int, state: notion.BotState) -> None:
@@ -550,6 +629,8 @@ def handle_callback(cb: Dict[str, Any], state: notion.BotState, deadline: Deadli
         do_notes_done(chat_id, state, deadline)
     elif data.startswith("ph:"):
         offer_photos(chat_id, data.split(":", 1)[1], None, state, deadline)
+    elif data.startswith("up:"):
+        do_choose_upload(chat_id, data.split(":", 1)[1], state)
     elif data.startswith("cv:"):
         do_choose_cover(chat_id, int(data.split(":", 1)[1]), state)
     elif data.startswith("publish:"):
@@ -656,6 +737,20 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
             do_revise(chat_id, target, arg.strip(), state, deadline)
         return
 
+    # Files to keep with an idea: "upload this under the Dune idea" (as the caption, as a reply to
+    # the file, or as the next message after sending it).
+    sent_file = files.describe(msg)
+    if files.wants_upload(text):
+        target_file = sent_file or files.describe(msg.get("reply_to_message"))
+        last = state.get("lastFile") or {}
+        if not target_file and last and time.time() - float(last.get("at", 0)) < files.RECENT_FILE_SECONDS:
+            target_file = last
+        if target_file:
+            do_upload(chat_id, target_file, text, state)
+            return
+    if sent_file and sent_file["kind"] != "voice":
+        state.set("lastFile", {**sent_file, "at": time.time()})
+
     attachment = incoming_attachment(msg)
     pasting = state.get("awaitingNotes") is not None
     if attachment and attachment != "unsupported" and attachment["kind"] == "text":
@@ -679,7 +774,10 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
                       "added too. Tap ✅ Done when it's all in.", NOTES_DONE)
         return
     if attachment == "unsupported":
-        send(chat_id, "I can read photos, screenshots and PDFs. Send it as one of those, or paste the text.")
+        do_upload(chat_id, sent_file, text, state)  # can't read it, but can keep it with an idea
+        return
+    if sent_file and sent_file["kind"] in ("video", "animation", "video_note") and not attachment:
+        do_upload(chat_id, sent_file, text, state)  # videos: keep them with an idea
         return
     if attachment and not (state.get("awaitingIdea") or state.get("awaitingRevision")):
         do_interview(chat_id, text, None, state, deadline, attachment=attachment)
@@ -736,7 +834,7 @@ def incoming_attachment(msg: Dict[str, Any]):
     return "unsupported"
 
 
-RETRYABLE = ("draft_now", "idea:", "rf:", "go:", "retry", "rw:", "long:", "notes_done", "ph:", "write")
+RETRYABLE = ("up:", "draft_now", "idea:", "rf:", "go:", "retry", "rw:", "long:", "notes_done", "ph:", "write")
 
 
 def failure_message(update: Dict[str, Any], exc: Exception):

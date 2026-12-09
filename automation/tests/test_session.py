@@ -126,11 +126,12 @@ class AttachmentTests(unittest.TestCase):
         self.assertEqual(saved[1], ("Mr. Blog", "Sharp chart."))
         self.assertIn("Sharp chart.", send.call_args.args[1])
 
-    def test_unsupported_file_gets_a_clear_answer(self):
+    def test_unreadable_file_is_offered_a_place_in_notion(self):
         msg = {"chat": {"id": 111}, "document": {"file_id": "z", "mime_type": "application/zip"}}
-        with mock.patch.object(telegram, "send") as send:
+        with mock.patch.object(telegram, "send") as send, \
+             mock.patch.object(telegram, "file_targets", return_value=[]):
             telegram.handle_message(msg, FakeState(), Deadline(200))
-        self.assertIn("photos, screenshots and PDFs", send.call_args.args[1])
+        self.assertIn("Where should I save", send.call_args.args[1])
 
     def test_failed_caption_message_offers_retry(self):
         update = {"message": {"chat": {"id": 111}, "caption": "what do you think", "photo": [{"file_id": "x"}]}}

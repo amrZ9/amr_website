@@ -591,6 +591,41 @@ def replace_text_in_page(page_id: str, find: str, replace: str) -> bool:
     return False
 
 
+def upload_file(data: bytes, filename: str, mime: str) -> str:
+    """Upload a file to Notion (up to 20 MB; free Notion workspaces allow 5 MB). Returns its upload id."""
+    created = _request("POST", "/file_uploads", json={"filename": filename, "content_type": mime})
+    headers = {k: v for k, v in _headers().items() if k != "Content-Type"}  # requests sets the multipart one
+    resp = requests.post(f"{API}/file_uploads/{created['id']}/send", headers=headers,
+                         files={"file": (filename, data, mime)}, timeout=90)
+    if not resp.ok:
+        raise RuntimeError(f"Notion {resp.status_code}: {resp.text[:250]}")
+    return created["id"]
+
+
+def attach_file(page_id: str, upload_id: str, mime: str, caption: str = "", name: str = "") -> None:
+    """Add an uploaded file to the end of a page, shown the right way for its type."""
+    if mime.startswith("image/"):
+        kind = "image"
+    elif mime == "application/pdf":
+        kind = "pdf"
+    elif mime.startswith("audio/"):
+        kind = "audio"
+    elif mime.startswith("video/"):
+        kind = "video"
+    else:
+        kind = "file"
+    content: Dict[str, Any] = {"type": "file_upload", "file_upload": {"id": upload_id}}
+    if caption:
+        content["caption"] = _text_item(caption[:1900], {})
+    if kind == "file" and name:
+        content["name"] = name[:100]
+    _append_blocks(page_id, [_block(kind, **content)])
+
+
+def page_url(page_id: str) -> str:
+    return f"https://www.notion.so/{page_id.replace('-', '')}"
+
+
 def set_cover(page_id: str, url: str) -> None:
     _request("PATCH", f"/pages/{page_id}", json={"cover": {"type": "external", "external": {"url": url}}})
 
