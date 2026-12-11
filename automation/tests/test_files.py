@@ -169,3 +169,16 @@ class PublishAndPasteFixTests(unittest.TestCase):
         from lib import photos
         self.assertEqual(photos._variants(["cinema audience watching a big screen"]),
                          ["cinema audience watching a big screen", "cinema audience", "big screen"])
+
+
+class GitHubKeyChoiceTests(unittest.TestCase):
+    def test_uses_the_key_that_can_write(self):
+        from lib import github
+        github._chosen.clear()
+        def fake_get(url, timeout, headers):
+            can = headers["Authorization"] == "Bearer good"
+            return mock.Mock(ok=True, **{"json.return_value": {"permissions": {"push": can}}})
+        with mock.patch.object(github.config, "GITHUB_TOKENS", ["weak", "good"]), \
+             mock.patch.object(github.requests, "get", side_effect=fake_get):
+            self.assertEqual(github._headers()["Authorization"], "Bearer good")
+        github._chosen.clear()

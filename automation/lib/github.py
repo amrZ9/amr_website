@@ -12,9 +12,29 @@ from lib import config
 API = "https://api.github.com"
 
 
+_chosen: List[str] = []
+
+
+def _token() -> str:
+    """The first key that can write to the repository (keys may sit in more than one Vercel box)."""
+    if _chosen:
+        return _chosen[0]
+    candidates = list(dict.fromkeys(getattr(config, "GITHUB_TOKENS", None) or [config.GITHUB_TOKEN]))
+    for token in candidates:
+        try:
+            resp = requests.get(f"{API}/repos/{config.GITHUB_REPO}", timeout=10, headers={
+                "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
+            if resp.ok and (resp.json().get("permissions") or {}).get("push"):
+                _chosen.append(token)
+                return token
+        except requests.RequestException:
+            pass
+    return candidates[0] if candidates else ""
+
+
 def _headers() -> Dict[str, str]:
     return {
-        "Authorization": f"Bearer {config.GITHUB_TOKEN}",
+        "Authorization": f"Bearer {_token()}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }

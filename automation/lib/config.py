@@ -70,11 +70,14 @@ NOTION_DATABASE_ID = _env("NOTION_DATABASE_ID")
 # Vercel variable names are case-sensitive; accept the "Github_TOKEN" spelling too.
 GITHUB_TOKEN = _env("GITHUB_TOKEN") or _env("Github_TOKEN")
 GITHUB_REPO = _env("GITHUB_REPO", "amrZ9/amr_website")
-if GITHUB_REPO.startswith(("github_pat_", "ghp_", "gho_", "ghs_")):
-    # A key pasted into the repository box: it's the newest key, so use it, and keep the real repo name.
-    GITHUB_TOKEN, GITHUB_REPO = GITHUB_REPO, "amrZ9/amr_website"
-elif "/" not in GITHUB_REPO:
+# Every key we can find, the key box first. A key pasted into the repository box counts too;
+# lib/github.py uses the first one that can actually write to the repository.
+GITHUB_TOKENS = [t for t in (_env("GITHUB_TOKEN"), _env("Github_TOKEN")) if t]
+if "/" not in GITHUB_REPO:
+    if GITHUB_REPO.startswith(("github_pat_", "ghp_", "gho_", "ghs_")):
+        GITHUB_TOKENS.append(GITHUB_REPO)
     GITHUB_REPO = "amrZ9/amr_website"
+GITHUB_TOKEN = GITHUB_TOKEN or (GITHUB_TOKENS[0] if GITHUB_TOKENS else "")
 GITHUB_BRANCH = _env("GITHUB_BRANCH", "main")
 
 SITE_URL = _env("SITE_URL", "https://www.amrz9.com").rstrip("/")
