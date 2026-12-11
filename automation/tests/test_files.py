@@ -285,3 +285,32 @@ class PostLayoutOptionTests(unittest.TestCase):
         post = content.build_post_file("T", {"description": "d", "showDescription": False}, "body", notion_id="n")
         self.assertIn("showDescription: false", post)
         self.assertNotIn("showDescription", content.build_post_file("T", {"description": "d"}, "body", notion_id="n"))
+
+
+class DraftPreviewTests(unittest.TestCase):
+    def test_preview_link_has_a_key_only_the_bot_can_make(self):
+        from lib import writer
+        url = writer.preview_url("431978ab-b797-8159-86a0-f2eaa98c58c6")
+        self.assertIn("/blog/preview/?id=431978abb797815986a0f2eaa98c58c6&key=", url)
+        self.assertEqual(writer.preview_key("431978ab-b797-8159-86a0-f2eaa98c58c6"),
+                         writer.preview_key("431978abb797815986a0f2eaa98c58c6"))
+        self.assertNotEqual(writer.preview_key("a" * 32), writer.preview_key("b" * 32))
+
+    def test_preview_file_is_the_post_file_from_notion(self):
+        from lib import writer
+        props = {"id": "p", "title": "Dune", "slug": "dune", "meta": {"description": "d"}, "tags": ["Film"],
+                 "cluster": "", "contentType": "", "cover": None, "description": "", "primaryKeyword": ""}
+        with mock.patch.object(writer.notion, "get_page", return_value={}), \
+             mock.patch.object(writer.notion, "page_props", return_value=props), \
+             mock.patch.object(writer.notion, "read_page_markdown", return_value="## Hello\n\nBody"):
+            text = writer.preview_file("p")
+        self.assertTrue(text.startswith("---\ntitle: \"Dune\""))
+        self.assertIn("## Hello", text)
+
+    def test_buttons_with_links_open_the_link(self):
+        from lib import tg
+        self.assertEqual(tg._button("👀 Preview", "https://www.amrz9.com/blog/preview/x?key=y"),
+                         {"text": "👀 Preview", "url": "https://www.amrz9.com/blog/preview/x?key=y"})
+        self.assertEqual(tg._button("🚀 Publish", "publish:p"), {"text": "🚀 Publish", "callback_data": "publish:p"})
+        rows = telegram.draft_buttons("p")
+        self.assertTrue(rows[0][0][1].startswith("https://"))

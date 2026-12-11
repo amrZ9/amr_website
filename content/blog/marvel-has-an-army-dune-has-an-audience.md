@@ -11,7 +11,6 @@ cluster: "Pop Culture & Cinema"
 contentType: "opinion"
 schemaType: "BlogPosting"
 tags: ["Marvel", "Dune", "Cinema", "Box Office"]
-showDescription: false
 notionId: "431978ab-b797-8159-86a0-f2eaa98c58c6"
 published: true
 ---

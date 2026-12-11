@@ -2,6 +2,7 @@
 revisions, and publishing a Notion draft to the site."""
 
 import hashlib
+import hmac
 import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
@@ -428,10 +429,7 @@ def _resolve_slug(wanted: str, notion_id: str, adopt: str = "") -> Tuple[str, Op
     raise RuntimeError(f"Could not find a free slug for '{wanted}'.")
 
 
-def publish(page_id: str) -> Dict[str, Any]:
-    page = notion.get_page(page_id)
-    props = notion.page_props(page)
-    title = content.one_line(props["title"])
+def _page_meta(props: Dict[str, Any]) -> Dict[str, Any]:
     meta = props["meta"]
     # Edits made in Notion's columns win over what the bot generated.
     if props["primaryKeyword"]:
@@ -444,6 +442,35 @@ def publish(page_id: str) -> Dict[str, Any]:
         meta["cluster"] = props["cluster"]
     if props["contentType"]:
         meta["contentType"] = props["contentType"]
+    return meta
+
+
+def preview_key(page_id: str) -> str:
+    """The secret part of a preview link: only the bot can make it, so drafts stay private."""
+    secret = (config.TELEGRAM_WEBHOOK_SECRET or config.NOTION_TOKEN).encode()
+    return hmac.new(secret, f"preview:{page_id.replace('-', '')}".encode(), hashlib.sha256).hexdigest()[:24]
+
+
+def preview_url(page_id: str) -> str:
+    return f"{config.SITE_URL}/blog/preview/?id={page_id.replace('-', '')}&key={preview_key(page_id)}"
+
+
+def preview_file(page_id: str) -> str:
+    """The draft as the exact post file the site publishes, read live from Notion, so the preview
+    page looks like the real thing. Photos keep their Notion links (fine for an hour of viewing)."""
+    props = notion.page_props(notion.get_page(page_id))
+    title = content.one_line(props["title"])
+    meta = _page_meta(props)
+    body = notion.read_page_markdown(page_id, lambda url, caption, hosted: url)
+    cover = props["cover"]["url"] if props["cover"] else (str(meta["coverImage"]) if meta.get("coverImage") else None)
+    return content.build_post_file(title, meta, body, notion_id=props["id"], cover_image=cover)
+
+
+def publish(page_id: str) -> Dict[str, Any]:
+    page = notion.get_page(page_id)
+    props = notion.page_props(page)
+    title = content.one_line(props["title"])
+    meta = _page_meta(props)
 
     wanted = content.slugify(props["slug"], fallback=content.slugify(title))
     slug, existing = _resolve_slug(wanted, props["id"], adopt=str(meta.get("adoptedFrom") or ""))

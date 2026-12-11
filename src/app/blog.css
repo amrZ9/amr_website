@@ -732,3 +732,32 @@ a.blog-tag:hover {
     font-size: 20px;
   }
 }
+
+/* Draft preview notice (only on /blog/preview pages). */
+.blog-preview-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 28px;
+  padding: 12px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+  color: var(--sc-ink-soft);
+}
+
+.blog-preview-banner button {
+  flex: none;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-weight: 600;
+  color: var(--sc-ink);
+  cursor: pointer;
+}
+
+.blog-preview-banner button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

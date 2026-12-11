@@ -145,7 +145,7 @@ class RewriteAndLongerTests(unittest.TestCase):
         flat = [data for row in telegram.draft_buttons("p" * 36) for _, data in row]
         self.assertIn("rw:" + "p" * 36, flat)
         self.assertIn("long:" + "p" * 36, flat)
-        self.assertTrue(all(len(d.encode()) <= 64 for d in flat))
+        self.assertTrue(all(len(d.encode()) <= 64 for d in flat if not d.startswith("https://")))
 
     def test_rewrite_starts_again_from_the_interview(self):
         from lib import writer

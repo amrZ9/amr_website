@@ -60,7 +60,8 @@ HELP_TEXT = (
 # ---------------------------------------------------------------------------
 
 def draft_buttons(page_id: str, title_options: Optional[list] = None):
-    rows = [[("🚀 Publish", f"publish:{page_id}"), ("✏️ Revise", f"revise:{page_id}")],
+    rows = [[("👀 Preview", writer.preview_url(page_id))],
+            [("🚀 Publish", f"publish:{page_id}"), ("✏️ Revise", f"revise:{page_id}")],
             [("🔄 Rewrite", f"rw:{page_id}"), ("📏 Longer", f"long:{page_id}"), ("🖼 Photos", f"ph:{page_id}")]]
     for idx, option in enumerate((title_options or [])[:2]):
         label = option if len(option) <= 40 else option[:38] + "…"
@@ -684,7 +685,8 @@ def handle_callback(cb: Dict[str, Any], state: notion.BotState, deadline: Deadli
             chat_id,
             f"Publish <b>{esc(props['title'])}</b> to {esc(config.SITE_URL)}/blog/{esc(slug)}?\n"
             "It goes live for everyone in about a minute.",
-            [[("✅ Yes, publish", f"go:{page_id}"), ("Not yet", "noop")]],
+            [[("👀 Preview it first", writer.preview_url(page_id))],
+             [("✅ Yes, publish", f"go:{page_id}"), ("Not yet", "noop")]],
         )
     elif data.startswith("go:"):
         do_publish(chat_id, data.split(":", 1)[1], deadline, state)
@@ -1006,6 +1008,9 @@ class handler(BaseHTTPRequestHandler):
         if "cron=daily" in self.path:
             self._cron()
             return
+        if "preview=" in self.path:
+            self._preview()
+            return
         # Visiting the URL (or any health check) makes sure Telegram is pointed here with the secret.
         result = setup.ensure_webhook(self.headers.get("Host"))
         self._json(200, {
@@ -1015,6 +1020,33 @@ class handler(BaseHTTPRequestHandler):
             "webhook": {"ok": result.get("ok"), "url": result.get("url"), "detail": result.get("description")},
             "missingSettings": config.missing_settings(),
         })
+
+    def _preview(self) -> None:
+        """A draft as a post file, for the site's private preview page (amrz9.com/blog/preview/...)."""
+        from urllib.parse import parse_qs, urlparse
+        query = parse_qs(urlparse(self.path).query)
+        page_id = re.sub(r"[^0-9a-f]", "", (query.get("preview") or [""])[0].lower())[:32]
+        key = (query.get("key") or [""])[0]
+        if len(page_id) != 32 or not hmac.compare_digest(key.encode(), writer.preview_key(page_id).encode()):
+            self.send_response(403)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        try:
+            body = writer.preview_file(page_id).encode("utf-8")
+        except Exception as exc:
+            print(f"[preview] {redact(str(exc))[:200]}")
+            self._json(404, {"ok": False})
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/markdown; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        # The preview page on the site loads this in the browser; the key keeps it private.
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def _cron(self) -> None:
         auth = self.headers.get("Authorization", "")

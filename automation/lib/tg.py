@@ -54,6 +54,13 @@ def _split(text: str) -> List[str]:
     return chunks
 
 
+def _button(label: str, data: str) -> dict:
+    """A button that opens a link when its value is a URL, otherwise one that talks to the bot."""
+    if data.startswith(("https://", "http://")):
+        return {"text": label, "url": data}
+    return {"text": label, "callback_data": data[:64]}
+
+
 def send(chat_id: int, html_text: str, buttons: Optional[List[List[Tuple[str, str]]]] = None) -> Optional[int]:
     """Send an HTML message (caller escapes dynamic parts with `esc`).
 
@@ -72,7 +79,7 @@ def send(chat_id: int, html_text: str, buttons: Optional[List[List[Tuple[str, st
         }
         if buttons and idx == len(parts) - 1:
             payload["reply_markup"] = {
-                "inline_keyboard": [[{"text": label, "callback_data": data[:64]} for label, data in row] for row in buttons]
+                "inline_keyboard": [[_button(label, data) for label, data in row] for row in buttons]
             }
         data = _post("sendMessage", payload)
         if not data.get("ok") and "parse" in str(data.get("description", "")).lower():
@@ -99,7 +106,7 @@ def send_photo(chat_id: int, photo_url: str, caption: str,
     payload: Dict[str, Any] = {"chat_id": chat_id, "photo": photo_url, "caption": caption[:1000], "parse_mode": "HTML"}
     if buttons:
         payload["reply_markup"] = {
-            "inline_keyboard": [[{"text": label, "callback_data": data[:64]} for label, data in row] for row in buttons]
+            "inline_keyboard": [[_button(label, data) for label, data in row] for row in buttons]
         }
     return bool(_post("sendPhoto", payload, timeout=20).get("ok"))
 
