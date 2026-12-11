@@ -675,49 +675,14 @@ a.blog-tag:hover {
   }
 }
 
-/* Wide screens: the "On this page" list moves into the empty left margin and follows you down
-   the page. The reading column stays 780px and centered. */
+/* Wide screens: widen the "paper" so the article uses more of the screen, with slightly larger text
+   so the longer lines stay comfortable to read. */
 @media (min-width: 1280px) {
   .blog-article-wrap {
-    width: min(calc(100% - var(--gutter) * 2), 1440px);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 780px minmax(0, 1fr);
-    column-gap: 48px;
+    width: min(calc(100% - var(--gutter) * 2), 1120px);
   }
 
-  .blog-article-wrap > * {
-    grid-column: 2;
-  }
-
-  .blog-article-wrap > .blog-toc {
-    grid-column: 1;
-    grid-row: 1 / span 12;
-    justify-self: end;
-    align-self: start;
-    position: sticky;
-    top: 110px;
-    width: min(100%, 260px);
-    margin: 0;
-    padding: 0 0 0 18px;
-    border: 0;
-    border-left: 1px solid var(--line);
-    border-radius: 0;
-    background: none;
-    font-size: 14px;
-  }
-
-  .blog-article-wrap > .blog-toc summary {
-    pointer-events: none;
-    list-style: none;
-  }
-
-  .blog-article-wrap > .blog-toc summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .blog-article-wrap > .blog-toc ol {
-    list-style: none;
-    padding-left: 0;
-    color: var(--sc-ink-soft);
+  .blog-prose {
+    font-size: 20px;
   }
 }
