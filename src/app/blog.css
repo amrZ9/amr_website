@@ -359,7 +359,13 @@
 
 .blog-figure img,
 .blog-inline-image {
-  width: 100%;
+  display: block;
+  /* Photos are for reference, not heroes: keep them small and centered. */
+  width: auto;
+  max-width: min(100%, 520px);
+  height: auto;
+  max-height: 340px;
+  margin-inline: auto;
   border-radius: 12px;
   border: 1px solid var(--line);
 }
