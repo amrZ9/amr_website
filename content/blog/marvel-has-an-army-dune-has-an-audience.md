@@ -11,9 +11,12 @@ cluster: "Pop Culture & Cinema"
 contentType: "opinion"
 schemaType: "BlogPosting"
 tags: ["Marvel", "Dune", "Cinema", "Box Office"]
+showDescription: false
 notionId: "431978ab-b797-8159-86a0-f2eaa98c58c6"
 published: true
 ---
+
+What the battle between Avengers: Doomsday and Dune: Part Three reveals about fan-driven marketing, cultural attention, and the power of building a community.
 
 ![Illustration made for this piece. It is not from either film's campaign.](/blog-media/marvel-has-an-army-dune-has-an-audience/cinema-screen.webp)
 
@@ -87,15 +90,15 @@ So Dune does not need to become Marvel. It does not need a fan army, a theory ma
 
 Villeneuve has gone through the same thought in public. In late November he admitted the date hurt.
 
-**"I was deeply disappointed. But we had committed to this date, to Imax. It was impossible to move. So I accepted my fate, praying to the gods of cinema. 'Dune' is not a mammoth like the 'Avengers,' but it's a sexy little animal that has a lot of firepower, and I hope we will survive."**
-
-[Denis Villeneuve, to Time, in an interview reported by Variety on 27 November 2026](https://variety.com/2026/film/global/denis-villeneuve-disappointed-dune-3-avengers-doomsday-release-same-day-1236959503/)
+> "I was deeply disappointed. But we had committed to this date, to Imax. It was impossible to move. So I accepted my fate, praying to the gods of cinema. 'Dune' is not a mammoth like the 'Avengers,' but it's a sexy little animal that has a lot of firepower, and I hope we will survive."
+>
+> — [Denis Villeneuve to Time, via Variety](https://variety.com/2026/film/global/denis-villeneuve-disappointed-dune-3-avengers-doomsday-release-same-day-1236959503/)
 
 A week later, he sounded different.
 
-**"Of course, we considered all the options. At the end of the day, I hope that weekend will be a celebration of cinema. I hope people will go to see 'Avengers' and 'Dune 3,' and that both movies will have great success. That's what I'm wishing for."**
-
-[Denis Villeneuve, to Entertainment Weekly, in an interview reported by Variety on 5 December 2026](https://variety.com/2026/film/news/denis-villeneuve-dune-3-release-date-avengers-doomsday-1236966578/)
+> "Of course, we considered all the options. At the end of the day, I hope that weekend will be a celebration of cinema. I hope people will go to see 'Avengers' and 'Dune 3,' and that both movies will have great success. That's what I'm wishing for."
+>
+> — [Denis Villeneuve to Entertainment Weekly, via Variety](https://variety.com/2026/film/news/denis-villeneuve-dune-3-release-date-avengers-doomsday-1236966578/)
 
 That is the better answer, and it is also the truer one. A weekend can hold two films, if the people selling them act like it can.
 
@@ -113,36 +116,21 @@ Don't just build something people want to watch. Build something people want to 
 
 ## Sources
 
-[Avengers: Doomsday release date (Disney)](https://movies.disney.com/avengers-doomsday)
-
-[Dune: Part Three release date (Warner Bros.)](https://www.warnerbros.com/movies/dune-part-three)
-
-[Disney moves Doomsday to 18 December 2026 (Variety, May 2025)](https://variety.com/2025/film/news/avengers-delayed-doomsday-secret-wars-december-1236407485/)
-
-[Kang Dynasty retitled and Downey cast as Doctor Doom (Variety, July 2024)](https://variety.com/2024/film/news/avengers-secret-wars-doomsday-russo-brothers-return-1235879783/)
-
-[Doomsday final trailer hits 563 million views in 24 hours (Deadline, November 2026)](https://deadline.com/2026/11/avengers-doomsday-final-trailer-viewership-record-1237232943/)
-
-[Villeneuve on being deeply disappointed by the date (Time interview, via Variety, 27 November 2026)](https://variety.com/2026/film/global/denis-villeneuve-disappointed-dune-3-avengers-doomsday-release-same-day-1236959503/)
-
-[Villeneuve on Dunesday as a celebration of cinema (Entertainment Weekly, via Variety, 5 December 2026)](https://variety.com/2026/film/news/denis-villeneuve-dune-3-release-date-avengers-doomsday-1236966578/)
-
-[Dune: Part Three campaign timeline (Wikipedia)](https://en.wikipedia.org/wiki/Dune:_Part_Three)
-
-[July trailer launched at an IMAX event in eight cities (Variety)](https://variety.com/2026/film/news/dune-3-trailer-timothee-chalamet-zendaya-1236735660/)
-
-[Dune: Part Three sells a record 33,000 BFI IMAX tickets in a day (Deadline, October 2026)](https://deadline.com/2026/10/dune-part-three-smashes-bfi-imax-record-ticket-sales-1237169586/)
-
-[Dune: Part Three's reported three-week hold on IMAX screens (USA Today, August 2026)](https://www.usatoday.com/story/entertainment/movies/2026/08/19/dune-part-three-avengers-doomsday-imax-tickets/91311091007/)
-
-[Dune: Part Three footage shown before The Odyssey in IMAX 70mm (Gizmodo, 2026)](https://gizmodo.com/people-lucky-enough-to-have-70mm-imax-odyssey-tickets-now-get-an-extra-bonus-2000786500)
-
-[Downey and Chalamet coin Dunesday (NME, January 2026)](https://www.nme.com/news/film/dunesday-is-coming-robert-downey-jr-and-timothee-chalamet-coin-avengers-doomsday-and-dune-part-3-face-off-3923410)
-
-[Patrick Stewart dies at 86 (AP, October 2026)](https://apnews.com/article/patrick-stewart-dies-8b38054ff74d4187a32158d78e345ad7)
-
-[The Marvels ends as the lowest-grossing MCU film (Variety, 3 December 2023)](https://variety.com/2023/film/box-office/the-marvels-box-office-lowest-grossing-mcu-movie-history-1235819808/)
-
-[Marvel drops Jonathan Majors after guilty verdict (Variety, 18 December 2023)](https://variety.com/2023/film/news/jonathan-majors-marvel-studios-dropped-kang-1235587971/)
+- [Avengers: Doomsday release date (Disney)](https://movies.disney.com/avengers-doomsday)
+- [Dune: Part Three release date (Warner Bros.)](https://www.warnerbros.com/movies/dune-part-three)
+- [Disney moves Doomsday to 18 December 2026 (Variety, May 2025)](https://variety.com/2025/film/news/avengers-delayed-doomsday-secret-wars-december-1236407485/)
+- [Kang Dynasty retitled and Downey cast as Doctor Doom (Variety, July 2024)](https://variety.com/2024/film/news/avengers-secret-wars-doomsday-russo-brothers-return-1235879783/)
+- [Doomsday final trailer hits 563 million views in 24 hours (Deadline, November 2026)](https://deadline.com/2026/11/avengers-doomsday-final-trailer-viewership-record-1237232943/)
+- [Villeneuve on being deeply disappointed by the date (Time interview, via Variety, 27 November 2026)](https://variety.com/2026/film/global/denis-villeneuve-disappointed-dune-3-avengers-doomsday-release-same-day-1236959503/)
+- [Villeneuve on Dunesday as a celebration of cinema (Entertainment Weekly, via Variety, 5 December 2026)](https://variety.com/2026/film/news/denis-villeneuve-dune-3-release-date-avengers-doomsday-1236966578/)
+- [Dune: Part Three campaign timeline (Wikipedia)](https://en.wikipedia.org/wiki/Dune:_Part_Three)
+- [July trailer launched at an IMAX event in eight cities (Variety)](https://variety.com/2026/film/news/dune-3-trailer-timothee-chalamet-zendaya-1236735660/)
+- [Dune: Part Three sells a record 33,000 BFI IMAX tickets in a day (Deadline, October 2026)](https://deadline.com/2026/10/dune-part-three-smashes-bfi-imax-record-ticket-sales-1237169586/)
+- [Dune: Part Three's reported three-week hold on IMAX screens (USA Today, August 2026)](https://www.usatoday.com/story/entertainment/movies/2026/08/19/dune-part-three-avengers-doomsday-imax-tickets/91311091007/)
+- [Dune: Part Three footage shown before The Odyssey in IMAX 70mm (Gizmodo, 2026)](https://gizmodo.com/people-lucky-enough-to-have-70mm-imax-odyssey-tickets-now-get-an-extra-bonus-2000786500)
+- [Downey and Chalamet coin Dunesday (NME, January 2026)](https://www.nme.com/news/film/dunesday-is-coming-robert-downey-jr-and-timothee-chalamet-coin-avengers-doomsday-and-dune-part-3-face-off-3923410)
+- [Patrick Stewart dies at 86 (AP, October 2026)](https://apnews.com/article/patrick-stewart-dies-8b38054ff74d4187a32158d78e345ad7)
+- [The Marvels ends as the lowest-grossing MCU film (Variety, 3 December 2023)](https://variety.com/2023/film/box-office/the-marvels-box-office-lowest-grossing-mcu-movie-history-1235819808/)
+- [Marvel drops Jonathan Majors after guilty verdict (Variety, 18 December 2023)](https://variety.com/2023/film/news/jonathan-majors-marvel-studios-dropped-kang-1235587971/)
 
 ##

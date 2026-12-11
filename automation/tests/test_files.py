@@ -272,3 +272,16 @@ class BrokenPhotoTests(unittest.TestCase):
         self.assertEqual(add.kwargs["json"]["after"], "old")
         self.assertEqual(add.kwargs["json"]["children"][0]["image"]["file_upload"]["id"], "u1")
         self.assertEqual(delete.args, ("DELETE", "/blocks/old"))
+
+
+class PostLayoutOptionTests(unittest.TestCase):
+    def test_quote_attribution_stays_in_the_quote(self):
+        block = {"type": "quote", "has_children": False,
+                 "quote": {"rich_text": [{"type": "text", "plain_text": '"Hello."\n\n— Someone', "text": {"content": '"Hello."\n\n— Someone'}, "annotations": {}}]}}
+        self.assertEqual(notion.blocks_to_markdown([block]), '> "Hello."\n>\n> — Someone')
+
+    def test_hidden_description_survives_republishing(self):
+        from lib import content
+        post = content.build_post_file("T", {"description": "d", "showDescription": False}, "body", notion_id="n")
+        self.assertIn("showDescription: false", post)
+        self.assertNotIn("showDescription", content.build_post_file("T", {"description": "d"}, "body", notion_id="n"))

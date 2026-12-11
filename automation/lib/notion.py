@@ -343,7 +343,8 @@ def blocks_to_markdown(
         elif kind == "heading_3":
             piece = f"### {text}"
         elif kind == "quote":
-            piece = f"> {text}"
+            # Every line stays inside the quote (a quote with its "— Name" attribution on its own line).
+            piece = "\n".join(f"> {ln}" if ln.strip() else ">" for ln in text.split("\n"))
         elif kind == "callout":
             body = text
             if children:

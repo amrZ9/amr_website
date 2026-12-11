@@ -18,6 +18,8 @@ export interface BlogPostMeta {
   schemaType?: string;
   coverImage?: string;
   coverAlt?: string;
+  /** false hides the description under the title (it still feeds search engines and link previews). */
+  showDescription?: boolean;
   readingTime: string;
   wordCount: number;
   published: boolean;
@@ -125,6 +127,7 @@ function toMeta(slug: string, data: Record<string, FrontmatterValue>, content: s
     schemaType: str("schemaType"),
     coverImage: str("coverImage"),
     coverAlt: str("coverAlt"),
+    showDescription: data.showDescription !== false,
     readingTime: estimateReadingTime(words),
     wordCount: words,
     published: data.published !== false,
@@ -469,7 +472,30 @@ export function markdownToHtml(markdown: string): string {
     blocks.push(`<p>${renderInline(paraLines.join(" "))}</p>`);
   }
 
-  return blocks.join("\n");
+  return collapseSources(blocks).join("\n");
+}
+
+/** A "Sources" or "References" section becomes a bullet list showing the first few links, with the
+ * rest behind "Read more". Works for links written as a list or one per paragraph. */
+function collapseSources(blocks: string[], visible = 3): string[] {
+  const start = blocks.findIndex((b) => /^<h2 id="[^"]*">(Sources|References|Further reading)<\/h2>$/i.test(b));
+  if (start === -1) return blocks;
+  let end = start + 1;
+  while (end < blocks.length && !blocks[end].startsWith("<h2")) end++;
+  const section = blocks.slice(start + 1, end).join("\n");
+  const items: string[] = [];
+  for (const match of section.matchAll(/<(?:p|li)>([\s\S]*?)<\/(?:p|li)>/g)) {
+    const inner = match[1].trim();
+    if (inner && !inner.startsWith("<ul") && !inner.startsWith("<ol")) items.push(`<li>${inner}</li>`);
+  }
+  if (items.length === 0) return blocks;
+  const shown = `<ul class="blog-sources">${items.slice(0, visible).join("")}</ul>`;
+  const rest = items.slice(visible);
+  const more = rest.length
+    ? `<details class="blog-sources-more"><summary>Read more <span>(${rest.length} more)</span></summary>` +
+      `<ul class="blog-sources">${rest.join("")}</ul></details>`
+    : "";
+  return [...blocks.slice(0, start + 1), shown + more, ...blocks.slice(end)];
 }
 
 // ---------------------------------------------------------------------------

@@ -93,6 +93,8 @@ def build_post_file(
     if cover_image:
         fields.append(("coverImage", cover_image))
         fields.append(("coverAlt", one_line(meta.get("coverAlt") or title)))
+    if meta.get("showDescription") is False:
+        fields.append(("showDescription", False))
     fields.append(("notionId", notion_id))
 
     lines = ["---"]

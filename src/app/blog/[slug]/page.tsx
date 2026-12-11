@@ -201,7 +201,7 @@ export default async function BlogPostPage({
 
             <h1>{post.title}</h1>
 
-            {post.description && (
+            {post.description && post.showDescription !== false && (
               <p className="blog-article-lead">{post.description}</p>
             )}
 
