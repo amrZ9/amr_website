@@ -136,3 +136,36 @@ class NotionUploadTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PublishAndPasteFixTests(unittest.TestCase):
+    def test_expired_github_key_is_explained_with_retry(self):
+        update = {"callback_query": {"data": "go:abc"}}
+        text, buttons = telegram.failure_message(update, RuntimeError('GitHub 401: {"message": "Bad credentials"}'))
+        self.assertIn("GITHUB_TOKEN", text)
+        self.assertNotIn("Bad credentials", text)
+        self.assertEqual(buttons, [[("🔁 Try again", "go:abc")]])
+
+    def test_empty_paste_mode_gets_out_of_the_way(self):
+        state = FakeState(awaitingNotes=0)
+        msg = {"chat": {"id": 111}, "document": {"file_id": "z", "file_name": "deck.pptx", "mime_type": "application/zip"}}
+        with mock.patch.object(telegram, "send") as send, \
+             mock.patch.object(telegram, "file_targets", return_value=[]):
+            telegram.handle_message(msg, state, Deadline(200))
+        self.assertIsNone(state.get("awaitingNotes"))
+        self.assertIn("Where should I save", send.call_args.args[1])
+
+    def test_voice_note_during_paste_is_saved_as_notes(self):
+        state = FakeState(awaitingNotes=1)
+        saved = []
+        with mock.patch.object(telegram, "send"), \
+             mock.patch.object(telegram, "download_file", return_value=(b"ogg", "audio/ogg")), \
+             mock.patch.object(telegram.gemini, "generate", return_value={"text": "Dune lost me"}), \
+             mock.patch.object(telegram.session, "add", side_effect=lambda s, lines: saved.extend(lines)):
+            telegram.handle_message({"chat": {"id": 111}, "voice": {"file_id": "v"}}, state, Deadline(200))
+        self.assertEqual(saved, [("Amr (pasted notes)", "Dune lost me")])
+
+    def test_photo_search_tries_shorter_phrases(self):
+        from lib import photos
+        self.assertEqual(photos._variants(["cinema audience watching a big screen"]),
+                         ["cinema audience watching a big screen", "cinema audience", "big screen"])

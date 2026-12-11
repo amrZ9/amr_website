@@ -11,10 +11,22 @@ HEADERS = {"User-Agent": "MrBlogBot/1.0 (personal blog cover finder)"}
 MIN_WIDTH = 1000  # big enough for a cover
 
 
+def _variants(queries: List[str]) -> List[str]:
+    """Openverse matches short searches far better than long phrases ("cinema audience watching a big
+    screen" finds nothing, "cinema audience" finds plenty), so also try the first two and last two words."""
+    out: List[str] = []
+    for query in [q.strip() for q in queries if q and q.strip()][:4]:
+        words = query.split()
+        for variant in (query, " ".join(words[:2]), " ".join(words[-2:])):
+            if variant and variant.lower() not in (o.lower() for o in out):
+                out.append(variant)
+    return out[:8]
+
+
 def search(queries: List[str], limit: int = 4, timeout: float = 8) -> List[Dict[str, Any]]:
     photos: List[Dict[str, Any]] = []
     seen = set()
-    for query in [q.strip() for q in queries if q and q.strip()][:3]:
+    for query in _variants(queries):
         try:
             resp = requests.get(
                 SEARCH_URL,

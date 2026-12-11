@@ -762,8 +762,19 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
     if pasting and text and not attachment:
         save_notes(chat_id, text, state)
         return
+    if pasting and voice and not attachment:
+        said = gemini.generate("Transcribe this voice note faithfully. Return only the transcript.", "Transcribe.",
+                               deadline, media=download_file(voice["file_id"]), max_seconds=40)["text"]
+        save_notes(chat_id, said, state)
+        return
+    if pasting and not state.get("awaitingNotes"):
+        # Nothing pasted yet: he moved on, so leave paste mode instead of getting in his way.
+        state.data.pop("awaitingNotes", None)
+        state.save()
+        pasting = False
     if pasting:
-        send(chat_id, "I'm collecting pasted text right now. Tap ✅ Done first, then send that.", NOTES_DONE)
+        send(chat_id, "I'm collecting your pasted notes right now. Tap ✅ Done so I can reply to them, "
+                      "then send that again.", NOTES_DONE)
         return
     if text and not voice and not attachment and len(text) >= LONG_PASTE_CHARS \
             and not (state.get("awaitingIdea") or state.get("awaitingRevision") or state.get("awaitingBrief")):
@@ -837,8 +848,22 @@ def incoming_attachment(msg: Dict[str, Any]):
 RETRYABLE = ("up:", "draft_now", "idea:", "rf:", "go:", "retry", "rw:", "long:", "notes_done", "ph:", "write")
 
 
+GITHUB_KEY_HELP = (
+    "GitHub turned down my access key (it has expired or been revoked), so I can't publish to your "
+    "website. Your draft is safe in Notion. Make a new key and put it in Vercel as GITHUB_TOKEN, then tap "
+    "Try again."
+)
+
+
 def failure_message(update: Dict[str, Any], exc: Exception):
-    reason = esc(redact(gemini.friendly(exc)))
+    raw = str(exc)
+    if raw.startswith("GitHub 401") or "Bad credentials" in raw:
+        reason = esc(GITHUB_KEY_HELP)
+    elif raw.startswith("GitHub 403") or raw.startswith("GitHub 404"):
+        reason = esc("My GitHub key can't write to your website's repository. Give it Contents: Read and "
+                     "write on amr_website, then tap Try again. Your draft is safe in Notion.")
+    else:
+        reason = esc(redact(gemini.friendly(exc)))
     data = (update.get("callback_query") or {}).get("data", "")
     msg = update.get("message") or {}
     text = str(msg.get("text") or msg.get("caption") or "")
