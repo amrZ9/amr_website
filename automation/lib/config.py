@@ -67,8 +67,14 @@ RESEARCH_ENABLED = _env("RESEARCH_ENABLED", "1") not in ("0", "false", "no", "")
 NOTION_TOKEN = _env("NOTION_TOKEN")
 NOTION_DATABASE_ID = _env("NOTION_DATABASE_ID")
 
-GITHUB_TOKEN = _env("GITHUB_TOKEN")
+# Vercel variable names are case-sensitive; accept the "Github_TOKEN" spelling too.
+GITHUB_TOKEN = _env("GITHUB_TOKEN") or _env("Github_TOKEN")
 GITHUB_REPO = _env("GITHUB_REPO", "amrZ9/amr_website")
+if GITHUB_REPO.startswith(("github_pat_", "ghp_", "gho_", "ghs_")):
+    # A key pasted into the repository box: it's the newest key, so use it, and keep the real repo name.
+    GITHUB_TOKEN, GITHUB_REPO = GITHUB_REPO, "amrZ9/amr_website"
+elif "/" not in GITHUB_REPO:
+    GITHUB_REPO = "amrZ9/amr_website"
 GITHUB_BRANCH = _env("GITHUB_BRANCH", "main")
 
 SITE_URL = _env("SITE_URL", "https://www.amrz9.com").rstrip("/")
