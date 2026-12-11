@@ -1,6 +1,7 @@
 """Environment configuration for Mr. Blog."""
 
 import os
+import re
 
 
 def _env(name: str, default: str = "") -> str:
@@ -73,10 +74,13 @@ GITHUB_REPO = _env("GITHUB_REPO", "amrZ9/amr_website")
 # Every key we can find, the key box first. A key pasted into the repository box counts too;
 # lib/github.py uses the first one that can actually write to the repository.
 GITHUB_TOKENS = [t for t in (_env("GITHUB_TOKEN"), _env("Github_TOKEN")) if t]
-if "/" not in GITHUB_REPO:
-    if GITHUB_REPO.startswith(("github_pat_", "ghp_", "gho_", "ghs_")):
-        GITHUB_TOKENS.append(GITHUB_REPO)
-    GITHUB_REPO = "amrZ9/amr_website"
+_TOKEN_PREFIXES = ("github_pat_", "ghp_", "gho_", "ghs_")
+if GITHUB_REPO.startswith(_TOKEN_PREFIXES):
+    GITHUB_TOKENS.append(GITHUB_REPO)
+# Accept "owner/name", a github.com link, or anything else (falls back to the site's repo).
+_repo_match = re.search(r"(?:github\.com[/:])?([A-Za-z0-9-]+)/([A-Za-z0-9._-]+?)(?:\.git)?/?$", GITHUB_REPO)
+GITHUB_REPO = (f"{_repo_match.group(1)}/{_repo_match.group(2)}"
+               if _repo_match and not GITHUB_REPO.startswith(_TOKEN_PREFIXES) else "amrZ9/amr_website")
 GITHUB_TOKEN = GITHUB_TOKEN or (GITHUB_TOKENS[0] if GITHUB_TOKENS else "")
 GITHUB_BRANCH = _env("GITHUB_BRANCH", "main")
 

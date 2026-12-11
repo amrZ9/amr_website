@@ -449,13 +449,16 @@ def publish(page_id: str) -> Dict[str, Any]:
 
     files: Dict[str, bytes] = {}
     media_dir = f"public/blog-media/{slug}"
+    dropped: List[str] = []
 
     def handle_image(url: str, caption: str, hosted: bool) -> Optional[str]:
-        # Notion-hosted image URLs expire after an hour, so copy them into the repo.
-        if not hosted:
+        # Copy every image into the repo: Notion's links expire after an hour, and outside links
+        # (other AI tools, image hosts) can expire or disappear too. Never publish a broken image.
+        if url.startswith("/"):
             return url
         downloaded = _download_image(url)
         if not downloaded:
+            dropped.append(caption or url[:60])
             return None
         data, ext = downloaded
         name = hashlib.sha1(data).hexdigest()[:12]
@@ -500,6 +503,7 @@ def publish(page_id: str) -> Dict[str, Any]:
         "social": social,
         "updated": bool(existing),
         "images": len([p for p in files if p.startswith(media_dir)]),
+        "droppedImages": dropped,
         "slug": slug,
         "indexUrls": index_urls(slug, meta),
         "description": str(meta.get("description") or ""),

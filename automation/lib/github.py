@@ -20,11 +20,14 @@ def _token() -> str:
     if _chosen:
         return _chosen[0]
     candidates = list(dict.fromkeys(getattr(config, "GITHUB_TOKENS", None) or [config.GITHUB_TOKEN]))
-    for token in candidates:
+    for i, token in enumerate(candidates):
         try:
             resp = requests.get(f"{API}/repos/{config.GITHUB_REPO}", timeout=10, headers={
                 "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
-            if resp.ok and (resp.json().get("permissions") or {}).get("push"):
+            can_write = resp.ok and (resp.json().get("permissions") or {}).get("push")
+            print(f"[github] key {i + 1} of {len(candidates)} on {config.GITHUB_REPO}: "
+                  f"{resp.status_code}, can write: {bool(can_write)}")
+            if can_write:
                 _chosen.append(token)
                 return token
         except requests.RequestException:

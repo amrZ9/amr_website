@@ -17,7 +17,7 @@ published: true
 
 ### Marvel Doesn't Need to Sell You Doomsday. Its Fans Already Did.
 
-![Illustration made for this piece. It is not from either film's campaign.](https://filerevision-01m9cv2qxm3sb5tp3pwj4ehgsr.instinctusercontent.com/assets/ADW5GOBB.png?lease=eyJmIjoiZmlsZS0wMU05Qk1HMFZXVkNXVlpLUFkzMlk2SktUTSIsInIiOiJmaWxlcmV2aXNpb24tMDFNOUNWMlFYTTNTQjVUUDNQV0o0RUhHU1IiLCJvIjoidXNlci0wMU03WkhTS1NNTUdTMTFCWTNOSks0NFA5TSIsInUiOiJ1c2VyLTAxTTdaSFNLU01NR1MxMUJZM05KSzQ0UDlNIiwibSI6ImxhcmdlLXBheWxvYWRzL3VzZXItMDFNN1pIU0tTTU1HUzExQlkzTkpLNDRQOU0vaG9zdGVkLWZpbGUvZmlsZS0wMU05Qk1HMFZXVkNXVlpLUFkzMlk2SktUTS8zZGJlODgyZDM4YzA1MzU5YTc1NzI1YTUzZjU5MDk0YjU5NTE5NDExYzQxNDgxYzMxNDQwZDBhMDBkYzk3YzY4IiwiaSI6MTc5NzAxNTcxOSwiZSI6MTc5NzAxNTc3OX0.DvMOORWOk2cVADcEROZGmPNq3cOMBI5dpPVZFyN3dnk)
+![Illustration made for this piece. It is not from either film's campaign.](/blog-media/marvel-has-an-army-dune-has-an-audience/cinema-screen.webp)
 
 ## Two films, one weekend
 
@@ -41,7 +41,7 @@ People are this excited about Doomsday, and it is not only because Marvel is a h
 
 Look at what is actually making the noise. Robert Downey Jr. is back, this time as Doctor Doom. Chris Evans is back as Steve Rogers. The X-Men are in the room, including Patrick Stewart as Professor X, in the last performance he gave in the role. (He died in October.)
 
-![The official Avengers: Doomsday one-sheet. Poster: Marvel Studios.](https://filerevision-01m9cv2qxm3sb5tp3pwj4ehgsr.instinctusercontent.com/assets/OU2XFFF4.jpg?lease=eyJmIjoiZmlsZS0wMU05Qk1HMFZXVkNXVlpLUFkzMlk2SktUTSIsInIiOiJmaWxlcmV2aXNpb24tMDFNOUNWMlFYTTNTQjVUUDNQV0o0RUhHU1IiLCJvIjoidXNlci0wMU03WkhTS1NNTUdTMTFCWTNOSks0NFA5TSIsInUiOiJ1c2VyLTAxTTdaSFNLU01NR1MxMUJZM05KSzQ0UDlNIiwibSI6ImxhcmdlLXBheWxvYWRzL3VzZXItMDFNN1pIU0tTTU1HUzExQlkzTkpLNDRQOU0vaG9zdGVkLWZpbGUvZmlsZS0wMU05Qk1HMFZXVkNXVlpLUFkzMlk2SktUTS8zZGJlODgyZDM4YzA1MzU5YTc1NzI1YTUzZjU5MDk0YjU5NTE5NDExYzQxNDgxYzMxNDQwZDBhMDBkYzk3YzY4IiwiaSI6MTc5NzAxNTcxOSwiZSI6MTc5NzAxNTc3OX0.DvMOORWOk2cVADcEROZGmPNq3cOMBI5dpPVZFyN3dnk)
+![The official Avengers: Doomsday one-sheet. Poster: Marvel Studios.](/blog-media/marvel-has-an-army-dune-has-an-audience/doomsday-poster.webp)
 
 None of that needs explaining to anyone who has been watching. That is the whole point. The audience already knows who these people are, and why it matters that they are finally in the same room.
 
@@ -53,7 +53,7 @@ That army does more than cheer, though. It also holds Marvel to account, and the
 
 Then Kang fell apart. In December 2023 Jonathan Majors, who played him, was convicted of assault and harassment, and Marvel dropped him less than two hours after the verdict. Kang was meant to be the spine of the next Avengers film. Fans did not remove him. A jury did.
 
-![The official Ant-Man and the Wasp: Quantumania one-sheet. Poster: Marvel Studios.](https://filerevision-01m9cv2qxm3sb5tp3pwj4ehgsr.instinctusercontent.com/assets/JH77J5D3.jpg?lease=eyJmIjoiZmlsZS0wMU05Qk1HMFZXVkNXVlpLUFkzMlk2SktUTSIsInIiOiJmaWxlcmV2aXNpb24tMDFNOUNWMlFYTTNTQjVUUDNQV0o0RUhHU1IiLCJvIjoidXNlci0wMU03WkhTS1NNTUdTMTFCWTNOSks0NFA5TSIsInUiOiJ1c2VyLTAxTTdaSFNLU01NR1MxMUJZM05KSzQ0UDlNIiwibSI6ImxhcmdlLXBheWxvYWRzL3VzZXItMDFNN1pIU0tTTU1HUzExQlkzTkpLNDRQOU0vaG9zdGVkLWZpbGUvZmlsZS0wMU05Qk1HMFZXVkNXVlpLUFkzMlk2SktUTS8zZGJlODgyZDM4YzA1MzU5YTc1NzI1YTUzZjU5MDk0YjU5NTE5NDExYzQxNDgxYzMxNDQwZDBhMDBkYzk3YzY4IiwiaSI6MTc5NzAxNTcxOSwiZSI6MTc5NzAxNTc3OX0.DvMOORWOk2cVADcEROZGmPNq3cOMBI5dpPVZFyN3dnk)
+![The official Ant-Man and the Wasp: Quantumania one-sheet. Poster: Marvel Studios.](/blog-media/marvel-has-an-army-dune-has-an-audience/quantumania-poster.webp)
 
 But fans decided what came next. A studio coming off its weakest run could not afford another gamble, so in July 2024, on a stage at Comic-Con, The Kang Dynasty stopped existing. It became Avengers: Doomsday, the Russo brothers came back to direct, and Robert Downey Jr. walked out as Doctor Doom.
 
@@ -65,7 +65,7 @@ An audience that had quietly given up would have shrugged and moved on. This one
 
 Dune was marketed properly. Character posters and a teaser in March. Seven minutes of footage at CinemaCon in April. A second trailer in July, a final one on 27 October, a premiere on 2 December, and Villeneuve on press for weeks. Nobody can say the film went quiet.
 
-![Fremen on the dunes in Dune: Part Three. Image: Warner Bros. Pictures / Legendary Pictures.](https://filerevision-01m9cv2qxm3sb5tp3pwj4ehgsr.instinctusercontent.com/assets/M2XSDYSQ.jpg?lease=eyJmIjoiZmlsZS0wMU05Qk1HMFZXVkNXVlpLUFkzMlk2SktUTSIsInIiOiJmaWxlcmV2aXNpb24tMDFNOUNWMlFYTTNTQjVUUDNQV0o0RUhHU1IiLCJvIjoidXNlci0wMU03WkhTS1NNTUdTMTFCWTNOSks0NFA5TSIsInUiOiJ1c2VyLTAxTTdaSFNLU01NR1MxMUJZM05KSzQ0UDlNIiwibSI6ImxhcmdlLXBheWxvYWRzL3VzZXItMDFNN1pIU0tTTU1HUzExQlkzTkpLNDRQOU0vaG9zdGVkLWZpbGUvZmlsZS0wMU05Qk1HMFZXVkNXVlpLUFkzMlk2SktUTS8zZGJlODgyZDM4YzA1MzU5YTc1NzI1YTUzZjU5MDk0YjU5NTE5NDExYzQxNDgxYzMxNDQwZDBhMDBkYzk3YzY4IiwiaSI6MTc5NzAxNTcxOSwiZSI6MTc5NzAxNTc3OX0.DvMOORWOk2cVADcEROZGmPNq3cOMBI5dpPVZFyN3dnk)
+![Fremen on the dunes in Dune: Part Three. Image: Warner Bros. Pictures / Legendary Pictures.](/blog-media/marvel-has-an-army-dune-has-an-audience/dune-fremen.webp)
 
 But look at who it was built for. When tickets went on sale, the BFI IMAX in London sold 33,000 in a day, a record for the venue. A 70mm show was gone in minutes, eight months before release. Dune reportedly has the biggest IMAX screens locked for three weeks. And in IMAX 70mm screenings of The Odyssey this summer, they ran four minutes of Dune footage before the film started.
 

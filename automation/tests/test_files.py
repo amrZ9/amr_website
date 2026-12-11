@@ -182,3 +182,25 @@ class GitHubKeyChoiceTests(unittest.TestCase):
              mock.patch.object(github.requests, "get", side_effect=fake_get):
             self.assertEqual(github._headers()["Authorization"], "Bearer good")
         github._chosen.clear()
+
+
+class PublishImageTests(unittest.TestCase):
+    def test_outside_images_are_copied_and_dead_ones_left_out(self):
+        from lib import writer
+        seen = {}
+        def fake_read(page_id, handler):
+            seen["ok"] = handler("https://images.example.com/a.jpg", "live one", False)
+            seen["dead"] = handler("https://expired.example.com/b.png?lease=x", "dead one", False)
+            return "body"
+        downloads = {"https://images.example.com/a.jpg": (b"jpgdata", "jpg")}
+        with mock.patch.object(writer.notion, "read_page_markdown", side_effect=fake_read), \
+             mock.patch.object(writer, "_download_image", side_effect=lambda u: downloads.get(u)), \
+             mock.patch.object(writer.content, "validate_for_publish", return_value=["stop here"]):
+            props = {"id": "p", "title": "T", "slug": "t", "meta": {}, "tags": [], "cluster": "",
+                     "contentType": "", "cover": None, "description": "d", "primaryKeyword": ""}
+            with mock.patch.object(writer.notion, "page_props", return_value=props), \
+                 mock.patch.object(writer.notion, "get_page", return_value={}), \
+                 mock.patch.object(writer, "_resolve_slug", return_value=("t", None)):
+                writer.publish("p")
+        self.assertTrue(seen["ok"].startswith("/blog-media/t/"))
+        self.assertIsNone(seen["dead"])

@@ -401,7 +401,11 @@ def do_publish(chat_id: int, page_id: str, deadline: Deadline, state: Optional[n
              [[("🚀 Publish", f"publish:{page_id}")]])
         return
     action = "Updated" if result["updated"] else "Published"
-    extra = f"\n🖼 {result['images']} image(s) copied from Notion." if result["images"] else ""
+    extra = f"\n🖼 {result['images']} image(s) copied into your site." if result["images"] else ""
+    if result.get("droppedImages"):
+        extra += (f"\n⚠️ Left out {len(result['droppedImages'])} image(s) whose link no longer works "
+                  "(links from other AI tools expire fast). Drag the actual image files into the Notion "
+                  "page, then tap Publish again to update the post.")
     send(
         chat_id,
         f"✅ <b>{action}!</b> {esc(result['title'])}\n{esc(result['url'])}\n"
@@ -860,8 +864,9 @@ def failure_message(update: Dict[str, Any], exc: Exception):
     if raw.startswith("GitHub 401") or "Bad credentials" in raw:
         reason = esc(GITHUB_KEY_HELP)
     elif raw.startswith("GitHub 403") or raw.startswith("GitHub 404"):
-        reason = esc("My GitHub key can't write to your website's repository. Give it Contents: Read and "
-                     "write on amr_website, then tap Try again. Your draft is safe in Notion.")
+        reason = esc(f"GitHub can't find or write to {config.GITHUB_REPO} with my key. Check that "
+                     "GITHUB_REPO in Vercel is exactly amrZ9/amr_website, then tap Try again. "
+                     "Your draft is safe in Notion.")
     else:
         reason = esc(redact(gemini.friendly(exc)))
     data = (update.get("callback_query") or {}).get("data", "")
