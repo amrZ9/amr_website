@@ -204,3 +204,71 @@ class PublishImageTests(unittest.TestCase):
                 writer.publish("p")
         self.assertTrue(seen["ok"].startswith("/blog-media/t/"))
         self.assertIsNone(seen["dead"])
+
+
+class HashtagTests(unittest.TestCase):
+    def test_trending_hashtags_go_on_x_and_linkedin(self):
+        from lib import writer
+        kit = {"linkedin": "Marvel has an army.\nFull post: [LINK]",
+               "xThread": ["Marvel has an army. Dune has an audience.", "Proof.", "Read it: [LINK]"],
+               "share": "New post [LINK]"}
+        found = {"text": '{"x": ["#Dunesday", "AvengersDoomsday"], "linkedin": ["#Dunesday", "#DunePartThree", "#Marvel", "#Cinema"]}'}
+        with mock.patch.object(writer.llm, "generate_json", return_value=kit), \
+             mock.patch.object(writer.gemini, "generate", return_value=found) as search:
+            out = writer.distribution_kit("T", "d", "body", "https://x.y/p", Deadline(200), tags=["Marvel"])
+        self.assertTrue(search.call_args.kwargs["search"])
+        self.assertTrue(out["xThread"][0].endswith("#Dunesday #AvengersDoomsday"))
+        self.assertTrue(out["linkedin"].endswith("#Dunesday #DunePartThree #Marvel #Cinema"))
+        self.assertNotIn("#", out["xThread"][1])
+
+    def test_falls_back_to_post_tags_when_search_fails(self):
+        from lib import writer
+        kit = {"linkedin": "Post [LINK]", "xThread": ["One"], "share": "s"}
+        with mock.patch.object(writer.llm, "generate_json", return_value=kit), \
+             mock.patch.object(writer.gemini, "generate", side_effect=writer.gemini.GeminiError("down")):
+            out = writer.distribution_kit("T", "d", "b", "https://x.y/p", Deadline(200), tags=["Box Office", "Dune"])
+        self.assertIn("#BoxOffice #Dune", out["linkedin"])
+
+
+class BrokenPhotoTests(unittest.TestCase):
+    def test_broken_photos_stop_publishing_and_files_swap_in(self):
+        from lib import writer
+        images = [{"id": "b1", "url": "https://x.instinctusercontent.com/a.png?lease=old", "hosted": False, "caption": "Cinema"},
+                  {"id": "b2", "url": "https://www.amrz9.com/blog-media/p/ok.webp", "hosted": False, "caption": "Fine"},
+                  {"id": "b3", "url": "https://s3.notion/x", "hosted": True, "caption": "Uploaded"},
+                  {"id": "b4", "url": "https://x.instinctusercontent.com/b.jpg?lease=old", "hosted": False, "caption": "Poster"}]
+        with mock.patch.object(writer.notion, "image_blocks", return_value=images), \
+             mock.patch.object(writer, "_image_works", return_value=False) as check:
+            broken = writer.broken_images("page")
+        self.assertEqual([b["id"] for b in broken], ["b1", "b4"])
+        self.assertEqual(check.call_count, 2)
+
+        state = FakeState()
+        with mock.patch.object(telegram.writer, "broken_images", return_value=broken), \
+             mock.patch.object(telegram.writer, "publish") as publish, \
+             mock.patch.object(telegram, "send") as send:
+            telegram.do_publish(111, "page", Deadline(200), state)
+        publish.assert_not_called()
+        self.assertIn("2 photo(s)", send.call_args.args[1])
+        self.assertEqual(send.call_args.args[2][0][0][1], "pubf:page")
+
+        with mock.patch.object(telegram, "typing"), \
+             mock.patch.object(telegram, "download_file", return_value=(b"img", "image/jpeg")), \
+             mock.patch.object(telegram.notion, "upload_file", return_value="u1"), \
+             mock.patch.object(telegram.notion, "replace_image") as replace, \
+             mock.patch.object(telegram, "send") as send:
+            telegram.handle_message({"chat": {"id": 111}, "photo": [{"file_id": "p1"}]}, state, Deadline(200))
+            replace.assert_called_with("page", "b1", "u1", "Cinema")
+            self.assertIn("Poster", send.call_args.args[1])
+            telegram.handle_message({"chat": {"id": 111}, "photo": [{"file_id": "p2"}]}, state, Deadline(200))
+            replace.assert_called_with("page", "b4", "u1", "Poster")
+            self.assertEqual(send.call_args.args[2][0][0][1], "publish:page")
+        self.assertIsNone(state.get("pendingImages"))
+
+    def test_replace_image_puts_it_in_the_same_spot(self):
+        with mock.patch.object(notion, "_request") as req:
+            notion.replace_image("page", "old", "u1", "Cinema")
+        add, delete = req.call_args_list
+        self.assertEqual(add.kwargs["json"]["after"], "old")
+        self.assertEqual(add.kwargs["json"]["children"][0]["image"]["file_upload"]["id"], "u1")
+        self.assertEqual(delete.args, ("DELETE", "/blocks/old"))

@@ -310,6 +310,30 @@ def do_choose_upload(chat_id: int, choice: str, state: notion.BotState) -> None:
     save_file(chat_id, pending, target, pending.get("caption") or "", state)
 
 
+def swap_broken_image(chat_id: int, att: Dict[str, Any], pending: Dict[str, Any], state: notion.BotState) -> None:
+    typing(chat_id)
+    target = pending["images"][0]
+    data, guessed = download_file(att["file_id"])
+    mime = att.get("mime") if str(att.get("mime") or "").startswith("image/") else (guessed or "image/jpeg")
+    try:
+        upload_id = notion.upload_file(data, att.get("name") or "photo.jpg", mime)
+        notion.replace_image(pending["page"], target["id"], upload_id, target["caption"])
+    except RuntimeError as exc:
+        print(f"[swap image] {exc}")
+        send(chat_id, "⚠️ Notion didn't take that photo. Free Notion workspaces only accept files up to 5 MB. "
+                      "Try a smaller version.")
+        return
+    rest = pending["images"][1:]
+    if rest:
+        state.set("pendingImages", {**pending, "images": rest})
+        send(chat_id, f"✅ Swapped in. Next: <b>{esc(rest[0]['caption'] or 'photo with no caption')}</b> "
+                      f"({len(rest)} left).")
+        return
+    state.data.pop("pendingImages", None)
+    state.save()
+    send(chat_id, "✅ All photos are fixed in Notion.", [[("🚀 Publish", f"publish:{pending['page']}")]])
+
+
 def save_file(chat_id: int, att: Dict[str, Any], target: Dict[str, str], caption: str,
               state: notion.BotState) -> None:
     if att.get("size", 0) > files.MAX_BYTES:
@@ -392,7 +416,18 @@ def show_revision(chat_id: int, result: Dict[str, Any], state: notion.BotState, 
     send(chat_id, "\n".join(lines), draft_buttons(page["id"], result["meta"].get("titleOptions")))
 
 
-def do_publish(chat_id: int, page_id: str, deadline: Deadline, state: Optional[notion.BotState] = None) -> None:
+def do_publish(chat_id: int, page_id: str, deadline: Deadline, state: Optional[notion.BotState] = None,
+               check_images: bool = True) -> None:
+    if check_images and state is not None:
+        broken = writer.broken_images(page_id)
+        if broken:
+            state.set("pendingImages", {"page": page_id, "images": [{"id": b["id"], "caption": b["caption"]} for b in broken]})
+            names = "\n".join(f"  {i}. {esc(b['caption'] or 'Photo with no caption')}" for i, b in enumerate(broken, 1))
+            send(chat_id, f"🖼 <b>{len(broken)} photo(s) in this post are broken</b> (links from other AI tools expire "
+                          f"within minutes):\n{names}\n\nSend me the photo files now, one at a time in this order, "
+                          "and I'll swap them into Notion in the same spots. Or publish without them.",
+                 [[("🚀 Publish without them", f"pubf:{page_id}")]])
+            return
     send(chat_id, "🚀 Publishing...")
     result = writer.publish(page_id)
     if not result["ok"]:
@@ -433,7 +468,7 @@ def send_distribution_kit(chat_id: int, result: Dict[str, Any], deadline: Deadli
     """Three ready-to-paste messages: each one is a single long-press to copy."""
     typing(chat_id)
     kit = writer.distribution_kit(result["title"], result["description"], result["body"], result["url"],
-                                  deadline, fallback=result.get("social", ""))
+                                  deadline, fallback=result.get("social", ""), tags=result.get("tags"))
     if kit["linkedin"]:
         send(chat_id, "💼 <b>LinkedIn</b>")
         send(chat_id, esc(kit["linkedin"]))
@@ -633,6 +668,10 @@ def handle_callback(cb: Dict[str, Any], state: notion.BotState, deadline: Deadli
         do_notes_done(chat_id, state, deadline)
     elif data.startswith("ph:"):
         offer_photos(chat_id, data.split(":", 1)[1], None, state, deadline)
+    elif data.startswith("pubf:"):
+        state.data.pop("pendingImages", None)
+        state.save()
+        do_publish(chat_id, data.split(":", 1)[1], deadline, state, check_images=False)
     elif data.startswith("up:"):
         do_choose_upload(chat_id, data.split(":", 1)[1], state)
     elif data.startswith("cv:"):
@@ -744,6 +783,11 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
     # Files to keep with an idea: "upload this under the Dune idea" (as the caption, as a reply to
     # the file, or as the next message after sending it).
     sent_file = files.describe(msg)
+    pending_images = state.get("pendingImages") or {}
+    if pending_images.get("images") and sent_file and (
+            sent_file["kind"] == "photo" or str(sent_file.get("mime") or "").startswith("image/")):
+        swap_broken_image(chat_id, sent_file, pending_images, state)
+        return
     if files.wants_upload(text):
         target_file = sent_file or files.describe(msg.get("reply_to_message"))
         last = state.get("lastFile") or {}
@@ -849,7 +893,7 @@ def incoming_attachment(msg: Dict[str, Any]):
     return "unsupported"
 
 
-RETRYABLE = ("up:", "draft_now", "idea:", "rf:", "go:", "retry", "rw:", "long:", "notes_done", "ph:", "write")
+RETRYABLE = ("pubf:", "up:", "draft_now", "idea:", "rf:", "go:", "retry", "rw:", "long:", "notes_done", "ph:", "write")
 
 
 GITHUB_KEY_HELP = (

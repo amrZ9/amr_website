@@ -2,6 +2,7 @@
 revisions, and publishing a Notion draft to the site."""
 
 import hashlib
+import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -504,6 +505,7 @@ def publish(page_id: str) -> Dict[str, Any]:
         "updated": bool(existing),
         "images": len([p for p in files if p.startswith(media_dir)]),
         "droppedImages": dropped,
+        "tags": content.string_list(meta.get("tags"), limit=5),
         "slug": slug,
         "indexUrls": index_urls(slug, meta),
         "description": str(meta.get("description") or ""),
@@ -511,8 +513,57 @@ def publish(page_id: str) -> Dict[str, Any]:
     }
 
 
+def _clean_tags(raw: Any, limit: int) -> List[str]:
+    tags: List[str] = []
+    for item in content.string_list(raw, limit=10):
+        word = re.sub(r"[^\w]", "", item.replace(" ", ""))
+        if word and not word.isdigit() and f"#{word}".lower() not in (t.lower() for t in tags):
+            tags.append(f"#{word}")
+    return tags[:limit]
+
+
+def trending_hashtags(title: str, description: str, tags: List[str], deadline: Deadline) -> Dict[str, List[str]]:
+    """Hashtags people are using for this topic right now, found with a live Google search."""
+    raw: Dict[str, Any] = {}
+    if deadline.remaining() > 40:
+        try:
+            text = gemini.generate(prompts.HASHTAG_SYSTEM, prompts.hashtag_prompt(title, description, tags),
+                                   deadline, search=True, max_seconds=30)["text"]
+            match = re.search(r"\{.*\}", text, re.S)
+            raw = json.loads(match.group(0)) if match else {}
+        except (gemini.GeminiError, ValueError) as exc:
+            print(f"[hashtags] {exc}")
+    fallback = [t for t in tags if t]
+    return {"x": _clean_tags(raw.get("x") or fallback, 2),
+            "linkedin": _clean_tags(raw.get("linkedin") or fallback, 5)}
+
+
+def _image_works(url: str) -> bool:
+    try:
+        resp = requests.get(url, stream=True, timeout=8, headers={"User-Agent": "MrBlogBot/1.0"})
+        ok = resp.ok and resp.headers.get("Content-Type", "").startswith("image/")
+        resp.close()
+        return ok
+    except requests.RequestException:
+        return False
+
+
+def broken_images(page_id: str) -> List[Dict[str, Any]]:
+    """Photos in the draft whose links no longer load (links from other AI tools expire within minutes).
+    Notion's own uploads and photos already on the site are fine."""
+    site = config.SITE_URL.split("//", 1)[-1].replace("www.", "")
+    broken = []
+    for image in notion.image_blocks(page_id):
+        url = image["url"]
+        if image["hosted"] or url.startswith("/") or site in url:
+            continue
+        if not url or not _image_works(url):
+            broken.append(image)
+    return broken
+
+
 def distribution_kit(title: str, description: str, body: str, url: str, deadline: Deadline,
-                     fallback: str = "") -> Dict[str, Any]:
+                     fallback: str = "", tags: Optional[List[str]] = None) -> Dict[str, Any]:
     """LinkedIn post, 3-tweet X thread and a one-line share, written from the final published text."""
     try:
         kit = llm.generate_json(prompts.DISTRIBUTION_SYSTEM, prompts.distribution_prompt(title, description, body),
@@ -524,13 +575,21 @@ def distribution_kit(title: str, description: str, body: str, url: str, deadline
     def fill(text: Any) -> str:
         return str(text or "").replace("[LINK]", url).strip()
 
+    hashtags = trending_hashtags(title, description, tags or [], deadline)
     thread = [fill(t) for t in content.string_list(kit.get("xThread"), limit=4)]
     if thread and url not in " ".join(thread):
         thread[-1] = f"{thread[-1]}\n{url}"
+    if thread and hashtags["x"]:
+        # Hashtags go on the first post (the one people see), as long as it stays under X's 280 limit.
+        tagged = f"{thread[0]}\n\n{' '.join(hashtags['x'])}"
+        thread[0] = tagged if len(tagged) <= 280 else thread[0]
+    linkedin = fill(kit.get("linkedin"))
+    if linkedin and hashtags["linkedin"]:
+        linkedin = f"{linkedin}\n\n{' '.join(hashtags['linkedin'])}"
     share = fill(kit.get("share")) or f"{title}\n{url}"
     if url not in share:
         share = f"{share} {url}"
-    return {"linkedin": fill(kit.get("linkedin")), "xThread": thread, "share": share}
+    return {"linkedin": linkedin, "xThread": thread, "share": share, "hashtags": hashtags}
 
 
 # ---------------------------------------------------------------------------

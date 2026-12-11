@@ -602,6 +602,29 @@ def upload_file(data: bytes, filename: str, mime: str) -> str:
     return created["id"]
 
 
+def image_blocks(page_id: str) -> List[Dict[str, Any]]:
+    """Every image in the page body: {"id", "url", "caption", "hosted"}."""
+    images = []
+    for block in list_children(page_id):
+        if block.get("type") != "image":
+            continue
+        data = block["image"]
+        hosted = data.get("type") in ("file", "file_upload")
+        url = (data.get("file") or {}).get("url") if hosted else (data.get("external") or {}).get("url")
+        images.append({"id": block["id"], "url": url or "", "hosted": hosted,
+                       "caption": rich_to_md(data.get("caption", [])).strip()})
+    return images
+
+
+def replace_image(page_id: str, block_id: str, upload_id: str, caption: str = "") -> None:
+    """Put an uploaded photo where a broken one was (same spot, same caption), then remove the old one."""
+    content: Dict[str, Any] = {"type": "file_upload", "file_upload": {"id": upload_id}}
+    if caption:
+        content["caption"] = _text_item(caption[:1900], {})
+    _request("PATCH", f"/blocks/{page_id}/children", json={"children": [_block("image", **content)], "after": block_id})
+    _request("DELETE", f"/blocks/{block_id}")
+
+
 def attach_file(page_id: str, upload_id: str, mime: str, caption: str = "", name: str = "") -> None:
     """Add an uploaded file to the end of a page, shown the right way for its type."""
     if mime.startswith("image/"):

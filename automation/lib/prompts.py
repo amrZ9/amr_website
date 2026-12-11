@@ -229,7 +229,7 @@ You write the launch posts for a new article by {AMR_PROFILE}
 Match the topic: a film post sounds like a film take, a football post like a football take; never
 frame it as a business or growth lesson unless the article is about business.
 Write in Amr's voice: sharp, first person, specific, no hype words, no emoji walls (one or two emoji max
-per post), no hashtag spam (at most 3 hashtags, only on LinkedIn). Use only claims made in the article.
+per post), and no hashtags anywhere (they are added afterwards). Use only claims made in the article.
 Return ONLY JSON:
 {{
   "linkedin": "LinkedIn post, 120-220 words. Line 1 is a scroll-stopping hook (under 12 words). Short lines.
@@ -240,6 +240,22 @@ Return ONLY JSON:
   "share": "one line for WhatsApp/Telegram, under 140 chars, ending with [LINK]"
 }}
 """.strip()
+
+
+HASHTAG_SYSTEM = """
+You pick hashtags for posts about a new article. Search the web for what people are posting about this
+exact topic right now (this week's conversation, release news, events, fan tags) and choose hashtags that
+are actually in use. Stay in the topic's world: film tags for a film piece, football tags for football.
+Never add business, startup or growth tags unless the article is about business.
+Prefer specific, currently used tags (e.g. a film's official tag) over generic ones (#movies).
+Return ONLY JSON:
+{"x": ["2 hashtags for X, the most trending first"],
+ "linkedin": ["3 to 5 hashtags for LinkedIn, mixing the specific topic and its broader field"]}
+""".strip()
+
+
+def hashtag_prompt(title: str, description: str, tags: list) -> str:
+    return f"Article: {title}\nSummary: {description}\nTopic tags: {', '.join(tags)}"
 
 
 def distribution_prompt(title: str, description: str, body: str) -> str:

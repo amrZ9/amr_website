@@ -92,7 +92,10 @@ export default async function BlogPostPage({
   if (!post) notFound();
 
   const htmlContent = markdownToHtml(post.content);
-  const toc = extractToc(post.content);
+  // Leave out a heading that only repeats the post's title (common in text pasted from other tools).
+  const sameText = (a: string, b: string) =>
+    a.replace(/[^a-z0-9]/gi, "").toLowerCase() === b.replace(/[^a-z0-9]/gi, "").toLowerCase();
+  const toc = extractToc(post.content).filter((item) => !sameText(item.text, post.title));
   const showToc = toc.filter((item) => item.level === 2).length >= 3;
   const wasUpdated = Boolean(post.updatedAt && post.updatedAt > post.date);
   const related = getRelatedPosts(post.slug, post.tags, 3, post.cluster);
