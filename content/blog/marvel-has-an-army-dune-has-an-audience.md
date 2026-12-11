@@ -15,8 +15,6 @@ notionId: "431978ab-b797-8159-86a0-f2eaa98c58c6"
 published: true
 ---
 
-### Marvel Doesn't Need to Sell You Doomsday. Its Fans Already Did.
-
 ![Illustration made for this piece. It is not from either film's campaign.](/blog-media/marvel-has-an-army-dune-has-an-audience/cinema-screen.webp)
 
 ## Two films, one weekend
