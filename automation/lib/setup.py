@@ -16,17 +16,12 @@ import requests
 from lib import config
 
 API = "https://api.telegram.org"
+# Kept short on purpose: only what Amr uses day to day shows in Telegram's menu. The other commands
+# (/idea, /draft, /revise, /subscribers, /refresh, /cancel, /status) still work when typed.
 COMMANDS = [
-    {"command": "new", "description": "Start a fresh topic"},
-    {"command": "idea", "description": "Save an idea for later"},
-    {"command": "ideas", "description": "Pick a saved idea to write about"},
-    {"command": "draft", "description": "Write the article from our conversation"},
-    {"command": "revise", "description": "Revise the latest draft"},
-    {"command": "drafts", "description": "List unpublished drafts"},
-    {"command": "subscribers", "description": "Newsletter subscribers"},
-    {"command": "refresh", "description": "Update an older post with current facts"},
-    {"command": "cancel", "description": "Stop waiting for revision notes"},
-    {"command": "status", "description": "Check the bot's setup"},
+    {"command": "new", "description": "Start a new post"},
+    {"command": "drafts", "description": "Posts waiting to go live (preview, publish)"},
+    {"command": "ideas", "description": "Your saved ideas"},
     {"command": "help", "description": "How Mr. Blog works"},
 ]
 MIN_INTERVAL = 60  # seconds between registrations per running instance

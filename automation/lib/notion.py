@@ -315,6 +315,106 @@ def list_children(block_id: str) -> List[Dict[str, Any]]:
         cursor = data.get("next_cursor")
 
 
+NOTES_TOGGLE = "💡 Mr. Blog's notes"
+NOTES_TOGGLE_TITLE = f"{NOTES_TOGGLE} (not published)"
+
+# Sections Mr. Blog writes on idea and interview pages. When Amr pastes his finished post into the
+# same page, these get tucked into a toggle so they never end up in the post.
+_SPEAKERS = ("Amr:", "Mr. Blog:", "Amr (pasted notes):")
+_BRIEF_LABELS = ("The take:", "Why now:", "Your personal thread:", "For newcomers:", "Fresh angle:",
+                 "The other side:", "The payoff:", "Best material:", "Already said everywhere",
+                 "Title ideas:", "⚠️ Weak spot:")
+_BOT_HEADINGS = ("Working Angle", "Raw note", "Questions to Explore with Mr. Blog", "Interview",
+                 "Brief", "Research notes")
+
+
+def _block_plain(block: Dict[str, Any]) -> str:
+    data = block.get(block.get("type", "")) or {}
+    return "".join(t.get("plain_text", "") for t in data.get("rich_text", [])).strip()
+
+
+def _is_heading(block: Dict[str, Any]) -> bool:
+    return block.get("type") in ("heading_1", "heading_2", "heading_3")
+
+
+def bot_note_blocks(blocks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The run of Mr. Blog's own sections at the top of a page (idea card, interview, brief)."""
+    picked: List[Dict[str, Any]] = []
+    i = 0
+    while i < len(blocks):
+        block = blocks[i]
+        kind = block.get("type")
+        text = _block_plain(block)
+        if kind == "paragraph" and not text and not block.get("has_children"):
+            picked.append(block)  # empty line between sections
+            i += 1
+            continue
+        if not (_is_heading(block) and text in _BOT_HEADINGS):
+            break
+        picked.append(block)
+        i += 1
+        section = []
+        while i < len(blocks) and not _is_heading(blocks[i]):
+            nxt, ntext = blocks[i], _block_plain(blocks[i])
+            nkind = nxt.get("type")
+            if text == "Interview":
+                ok = nkind == "paragraph" and (ntext.startswith(_SPEAKERS) or not ntext)
+            elif text == "Brief":
+                ok = (nkind == "paragraph" and (ntext.startswith(_BRIEF_LABELS) or not ntext)) or nkind == "bulleted_list_item"
+            elif text in ("Questions to Explore with Mr. Blog", "Research notes"):
+                ok = nkind in ("bulleted_list_item", "numbered_list_item") or (nkind == "paragraph" and not ntext)
+            else:  # Working Angle, Raw note: their paragraphs, but never swallow the post's opening
+                ok = nkind == "paragraph"
+            if not ok:
+                break
+            section.append(nxt)
+            i += 1
+        if text in ("Working Angle", "Raw note") and section:
+            later = blocks[i] if i < len(blocks) else None
+            if not (later and _is_heading(later) and _block_plain(later) in _BOT_HEADINGS):
+                # The post starts right after this note: keep only the note's first paragraph.
+                i -= len(section) - 1
+                section = section[:1]
+        picked.extend(section)
+    while picked and picked[-1].get("type") == "paragraph" and not _block_plain(picked[-1]):
+        picked.pop()
+    return picked if any(_is_heading(b) for b in picked) else []
+
+
+def tuck_bot_notes(page_id: str) -> int:
+    """Moves Mr. Blog's notes at the top of a page into one closed toggle. Returns blocks moved."""
+    blocks = list_children(page_id)
+    notes = bot_note_blocks(blocks)
+    if not notes:
+        return 0
+    md = blocks_to_markdown(notes)
+    children = []
+    for block in markdown_to_blocks(md)[:90]:
+        data = block.get(block["type"]) or {}
+        data.pop("children", None)  # Notion takes only two levels of nesting in one request
+        children.append(block)
+    toggle = _block("toggle", rich_text=_text_item(NOTES_TOGGLE_TITLE, {"italic": True}), children=children)
+    _request("PATCH", f"/blocks/{page_id}/children", json={"children": [toggle], "after": notes[-1]["id"]})
+    for block in notes:
+        _request("DELETE", f"/blocks/{block['id']}")
+    return len(notes)
+
+
+def remove_title_heading(page_id: str, title: str) -> bool:
+    """Deletes a heading at the top of the post that only repeats the title (common in pasted text)."""
+    same = lambda a, b: re.sub(r"[^a-z0-9]", "", a.lower()) == re.sub(r"[^a-z0-9]", "", b.lower())
+    for block in list_children(page_id)[:4]:
+        if block.get("type") == "toggle" and _block_plain(block).startswith(NOTES_TOGGLE):
+            continue
+        if block.get("type") == "paragraph" and not _block_plain(block):
+            continue
+        if _is_heading(block) and same(_block_plain(block), title):
+            _request("DELETE", f"/blocks/{block['id']}")
+            return True
+        return False
+    return False
+
+
 def blocks_to_markdown(
     blocks: List[Dict[str, Any]],
     image_handler: Optional[ImageHandler] = None,
@@ -329,6 +429,8 @@ def blocks_to_markdown(
         data = block.get(kind) or {}
         rich = data.get("rich_text", [])
         text = rich_to_md(rich).strip()
+        if kind == "toggle" and _block_plain(block).startswith(NOTES_TOGGLE):
+            continue  # Mr. Blog's own notes on the page: never part of the post
         children: List[Dict[str, Any]] = []
         if block.get("has_children") and depth < 3 and kind not in ("child_page", "child_database"):
             children = list_children(block["id"])
@@ -673,8 +775,12 @@ def find_by_slug(slug: str) -> List[Dict[str, Any]]:
 
 
 def recent_drafts(limit: int = 5) -> List[Dict[str, Any]]:
+    """Posts waiting to go live: Mr. Blog's drafts and anything Amr marked Ready himself."""
     pages = _query(
-        {"property": "Status", "select": {"equals": "Draft"}},
+        {"or": [
+            {"property": "Status", "select": {"equals": "Draft"}},
+            {"property": "Status", "select": {"equals": "Ready"}},
+        ]},
         sorts=[{"timestamp": "last_edited_time", "direction": "descending"}],
         page_size=limit + 3,
     )
@@ -694,6 +800,17 @@ def recently_published(days: int = 3) -> List[Dict[str, Any]]:
         sorts=[{"timestamp": "last_edited_time", "direction": "descending"}],
         page_size=6,
     )
+
+
+def published_taxonomy() -> Tuple[List[str], List[str]]:
+    """The tags and topics already used on published posts, so new posts reuse them."""
+    tags, topics = set(), set()
+    for page in _query({"property": "Status", "select": {"equals": "Published"}}, page_size=100):
+        props = page_props(page)
+        tags.update(t for t in props["tags"] if t)
+        if props["cluster"]:
+            topics.add(props["cluster"])
+    return sorted(tags), sorted(topics)
 
 
 def scheduled_ready(today: str, limit: int = 3) -> List[Dict[str, Any]]:

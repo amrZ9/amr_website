@@ -245,6 +245,7 @@ class BrokenPhotoTests(unittest.TestCase):
 
         state = FakeState()
         with mock.patch.object(telegram.writer, "broken_images", return_value=broken), \
+             mock.patch.object(telegram.writer, "review_status", return_value={"ok": True}), \
              mock.patch.object(telegram.writer, "publish") as publish, \
              mock.patch.object(telegram, "send") as send:
             telegram.do_publish(111, "page", Deadline(200), state)
@@ -314,3 +315,271 @@ class DraftPreviewTests(unittest.TestCase):
         self.assertEqual(tg._button("🚀 Publish", "publish:p"), {"text": "🚀 Publish", "callback_data": "publish:p"})
         rows = telegram.draft_buttons("p")
         self.assertTrue(rows[0][0][1].startswith("https://"))
+
+
+class PublishSeoTests(unittest.TestCase):
+    PROPS = {"id": "p", "title": "Marketing with AI", "slug": "", "cover": None, "contentType": "",
+             "description": "Old bot description", "primaryKeyword": "old keyword", "tags": ["Marketing"],
+             "cluster": "Growth & Marketing",
+             "meta": {"description": "Old bot description", "primaryKeyword": "old keyword",
+                      "tags": ["Marketing"], "cluster": "Growth & Marketing"}}
+    BODY = "Intro about ai in marketing.\n\n## One\n\nText.\n\n![](https://x/a.png)"
+
+    def test_fingerprint_ignores_photo_links_but_not_words(self):
+        from lib import writer
+        a = writer.text_fingerprint("Hello world\n\n![](https://notion/one?sig=1)")
+        self.assertEqual(a, writer.text_fingerprint("Hello  world\n\n![](https://notion/two?sig=2)"))
+        self.assertNotEqual(a, writer.text_fingerprint("Hello there world"))
+
+    def _run(self, props, answer):
+        from lib import writer
+        saved = {}
+        with mock.patch.object(writer.notion, "get_page", return_value={}), \
+             mock.patch.object(writer.notion, "page_props", return_value=props), \
+             mock.patch.object(writer.notion, "read_page_markdown", return_value=self.BODY), \
+             mock.patch.object(writer.notion, "published_taxonomy", return_value=(["Marketing", "AI"], ["Growth & Marketing"])), \
+             mock.patch.object(writer, "research_keywords", return_value=["ai in marketing"]), \
+             mock.patch.object(writer.llm, "generate_json", return_value=answer), \
+             mock.patch.object(writer.notion, "update_props", side_effect=lambda pid, **kw: saved.update(kw)):
+            result = writer.optimize_seo("p", writer.Deadline(300))
+        return result, saved
+
+    ANSWER = {"primaryKeyword": "AI in Marketing", "secondaryKeywords": ["ai marketing tools"],
+              "description": "Why AI in marketing still needs a person who knows the business well enough to say not yet, with five steps.",
+              "tags": ["Marketing", "AI"], "cluster": "Growth & Marketing", "contentType": "opinion",
+              "searchIntent": "opinion", "socialPost": "Read it [LINK]", "tips": ["Put the keyword in a subheading"]}
+
+    def test_seo_is_redone_for_amrs_own_text_and_remembered(self):
+        result, saved = self._run(dict(self.PROPS, meta=dict(self.PROPS["meta"])), self.ANSWER)
+        self.assertEqual(result["keyword"], "ai in marketing")
+        self.assertEqual(saved["meta"]["description"], self.ANSWER["description"])
+        self.assertEqual(saved["extra"]["Primary Keyword"], "ai in marketing")
+        from lib import writer
+        self.assertEqual(saved["meta"]["seoFor"], writer.text_fingerprint(self.BODY))
+        self.assertEqual(result["tips"], ["Put the keyword in a subheading"])
+
+    def test_what_amr_typed_in_notion_columns_wins(self):
+        props = dict(self.PROPS, description="My own description, typed in Notion by hand.",
+                     meta=dict(self.PROPS["meta"]))
+        result, saved = self._run(props, self.ANSWER)
+        self.assertEqual(saved["meta"]["description"], "My own description, typed in Notion by hand.")
+        self.assertEqual(result["keyword"], "ai in marketing")  # untouched column: bot may update it
+
+    def test_menu_is_short(self):
+        from lib import setup
+        self.assertLessEqual(len(setup.COMMANDS), 4)
+        self.assertIn("drafts", [c["command"] for c in setup.COMMANDS])
+
+
+class SeoLockTests(PublishSeoTests):
+    def test_live_post_keeps_its_keyword_after_edits(self):
+        meta = dict(self.PROPS["meta"], seoLocked=True, seoChosen=True)
+        props = dict(self.PROPS, meta=meta)
+        from lib import writer
+        saved = {}
+        with mock.patch.object(writer.notion, "get_page", return_value={}), \
+             mock.patch.object(writer.notion, "page_props", return_value=props), \
+             mock.patch.object(writer.notion, "read_page_markdown", return_value=self.BODY), \
+             mock.patch.object(writer.llm, "generate_json") as ai, \
+             mock.patch.object(writer.notion, "update_props", side_effect=lambda pid, **kw: saved.update(kw)):
+            result = writer.optimize_seo("p", writer.Deadline(300))
+        ai.assert_not_called()
+        self.assertTrue(result["locked"])
+        self.assertEqual(result["keyword"], "old keyword")
+        self.assertNotIn("description", saved.get("extra", {}))
+        self.assertTrue(any("first paragraph" in t for t in result["tips"]))
+
+    def test_pick_new_seo_unlocks_on_request(self):
+        meta = dict(self.PROPS["meta"], seoLocked=True, seoChosen=True)
+        from lib import writer
+        saved = {}
+        with mock.patch.object(writer.notion, "get_page", return_value={}), \
+             mock.patch.object(writer.notion, "page_props", return_value=dict(self.PROPS, meta=meta)), \
+             mock.patch.object(writer.notion, "read_page_markdown", return_value=self.BODY), \
+             mock.patch.object(writer.notion, "published_taxonomy", return_value=([], [])), \
+             mock.patch.object(writer, "research_keywords", return_value=[]), \
+             mock.patch.object(writer.llm, "generate_json", return_value=self.ANSWER), \
+             mock.patch.object(writer.notion, "update_props", side_effect=lambda pid, **kw: saved.update(kw)):
+            result = writer.optimize_seo("p", writer.Deadline(300), force=True)
+        self.assertFalse(result["locked"])
+        self.assertEqual(result["keyword"], "ai in marketing")
+
+    def test_post_published_with_older_seo_gets_one_real_pass(self):
+        # Live, but the SEO was picked for different text (no seoChosen): not locked yet.
+        meta = dict(self.PROPS["meta"], seoLocked=True)
+        result, _ = self._run(dict(self.PROPS, meta=meta), self.ANSWER)
+        self.assertFalse(result["locked"])
+
+
+def _blk(kind, text="", bid=None):
+    return {"id": bid or text[:8] or kind, "type": kind, "has_children": False,
+            kind: {"rich_text": [{"plain_text": text, "annotations": {}}] if text else []}}
+
+
+class PastedDraftTests(unittest.TestCase):
+    def test_idea_notes_are_found_but_the_post_is_not(self):
+        from lib import notion
+        page = [_blk("heading_2", "Working Angle"), _blk("paragraph", "The angle."),
+                _blk("heading_2", "Raw note"), _blk("paragraph", "raw thought"),
+                _blk("heading_2", "Questions to Explore with Mr. Blog"),
+                _blk("bulleted_list_item", "q1"), _blk("bulleted_list_item", "q2"),
+                _blk("paragraph", "My real opening paragraph."), _blk("heading_2", "My first section")]
+        notes = notion.bot_note_blocks(page)
+        self.assertEqual(len(notes), 7)
+        self.assertNotIn("My real opening paragraph.", [notion._block_plain(b) for b in notes])
+
+    def test_raw_note_never_swallows_the_opening(self):
+        from lib import notion
+        page = [_blk("heading_2", "Raw note"), _blk("paragraph", "raw thought"),
+                _blk("paragraph", "My real opening."), _blk("heading_2", "Section")]
+        texts = [notion._block_plain(b) for b in notion.bot_note_blocks(page)]
+        self.assertEqual(texts, ["Raw note", "raw thought"])
+
+    def test_interview_and_brief_are_notes(self):
+        from lib import notion
+        page = [_blk("heading_2", "Interview"), _blk("paragraph", "Amr: idea"), _blk("paragraph", "Mr. Blog: q?"),
+                _blk("heading_2", "Brief"), _blk("paragraph", "The take: x"), _blk("bulleted_list_item", "best"),
+                _blk("paragraph", "⚠️ Weak spot: y"), _blk("paragraph", "Opening of the post.")]
+        texts = [notion._block_plain(b) for b in notion.bot_note_blocks(page)]
+        self.assertNotIn("Opening of the post.", texts)
+        self.assertIn("⚠️ Weak spot: y", texts)
+
+    def test_a_normal_post_has_no_notes(self):
+        from lib import notion
+        self.assertEqual(notion.bot_note_blocks([_blk("paragraph", "Hello"), _blk("heading_2", "Interview")]), [])
+
+    def test_notes_toggle_is_never_published(self):
+        from lib import notion
+        toggle = _blk("toggle", notion.NOTES_TOGGLE_TITLE)
+        toggle["has_children"] = True
+        with mock.patch.object(notion, "list_children", side_effect=AssertionError("should not read notes")):
+            md = notion.blocks_to_markdown([toggle, _blk("paragraph", "Post text")])
+        self.assertEqual(md, "Post text")
+
+    def test_link_suggestions_never_change_words(self):
+        from lib import writer
+        body = "AI can help with every step. Coca-Cola made the same move twice."
+        raw = {"links": [
+            {"find": "Coca-Cola made the same move twice.", "replace": "Coca-Cola made [the same move](/blog/old) twice.", "title": "Old"},
+            {"find": "AI can help with every step.", "replace": "AI can help with [nearly every](/blog/old) step.", "title": "Bad"},
+            {"find": "AI can help with every step.", "replace": "AI can help with [every step](/blog/made-up).", "title": "Made up"},
+        ]}
+        with mock.patch.object(writer.github, "existing_posts", return_value=[{"url": "/blog/old", "title": "Old", "description": ""}]), \
+             mock.patch.object(writer.llm, "generate_json", return_value=raw):
+            links = writer.suggest_links_out("T", body, "new", writer.Deadline(200))
+        self.assertEqual([l["title"] for l in links], ["Old"])
+
+    def test_needs_prepare_only_for_text_not_yet_gone_over(self):
+        from lib import writer
+        body = "Some text"
+        fp = writer.text_fingerprint(body)
+        for meta, expected in (({}, True), ({"seoFor": fp}, False), ({"preparedFor": fp}, False),
+                               ({"preparedFor": "old"}, True)):
+            with mock.patch.object(writer.notion, "get_page", return_value={}), \
+                 mock.patch.object(writer.notion, "page_props", return_value={"meta": meta}), \
+                 mock.patch.object(writer.notion, "read_page_markdown", return_value=body):
+                self.assertEqual(writer.needs_prepare("p"), expected, meta)
+
+    def test_publish_is_gated_by_the_review(self):
+        state = mock.Mock()
+        failed = {"passed": False}
+        with mock.patch.object(telegram.writer, "review_status", return_value={"ok": False, "stale": True}), \
+             mock.patch.object(telegram, "do_review", return_value=failed) as rev, \
+             mock.patch.object(telegram, "send"), \
+             mock.patch.object(telegram.writer, "publish") as pub:
+            telegram.do_publish(1, "p", telegram.Deadline(300), state)
+        rev.assert_called_once()
+        pub.assert_not_called()
+
+    def test_unchanged_text_gets_the_same_review_without_a_new_one(self):
+        state = mock.Mock()
+        status = {"ok": False, "stale": False, "title": "T", "keyword": "k",
+                  "review": {"must": [{"where": "x", "problem": "p", "fix": "f"}], "could": []}}
+        with mock.patch.object(telegram.writer, "review_status", return_value=status), \
+             mock.patch.object(telegram, "do_review") as rev, \
+             mock.patch.object(telegram, "send") as sent, \
+             mock.patch.object(telegram.writer, "publish") as pub:
+            telegram.do_publish(1, "p", telegram.Deadline(300), state)
+        rev.assert_not_called()
+        pub.assert_not_called()
+        self.assertTrue(any("Must fix" in str(c) for c in sent.call_args_list))
+
+    def test_passed_review_publishes(self):
+        state = mock.Mock()
+        with mock.patch.object(telegram.writer, "review_status", return_value={"ok": True}), \
+             mock.patch.object(telegram.writer, "broken_images", return_value=[]), \
+             mock.patch.object(telegram, "send"), \
+             mock.patch.object(telegram.writer, "publish", return_value={"ok": False, "problems": ["x"]}) as pub:
+            telegram.do_publish(1, "p", telegram.Deadline(300), state)
+        pub.assert_called_once()
+
+    def test_publish_message_lists_drafts(self):
+        state = mock.Mock()
+        state.get.return_value = None
+        msg = {"chat": {"id": 1}, "text": "hey mr blog lets publish this"}
+        with mock.patch.object(telegram, "do_list_drafts") as lst:
+            telegram.handle_message(msg, state, telegram.Deadline(300))
+        lst.assert_called_once()
+
+
+class ReviewTests(unittest.TestCase):
+    BODY = ("Intro paragraph without the phrase.\n\n## One\n\nText.\n\n## Two\n\nText.\n\n## Three\n\n"
+            + "word " * 800)
+
+    def test_system_checks_point_at_the_text(self):
+        from lib import writer
+        must, could = writer.system_checks("A good title for the post", {"primaryKeyword": "ai in marketing"}, self.BODY)
+        wheres = " ".join(m["where"] for m in must)
+        self.assertIn("Opening paragraph: Intro paragraph without the phrase.", wheres)
+        self.assertIn("Subheadings: One | Two | Three", wheres)
+        self.assertTrue(all(m["fix"] for m in must))
+
+    def test_fix_list_is_ready_to_paste(self):
+        from lib import writer
+        text = writer.fix_list_text("T", "ai in marketing", [{"where": "w", "problem": "p", "fix": "f"}], [])
+        self.assertIn("keep everything else exactly", text)
+        self.assertIn("Main search keyword", text)
+        self.assertIn('1. Where: "w"', text)
+
+    def _review(self, ai_answer, meta=None):
+        from lib import writer
+        saved = {}
+        prep = {"id": "p", "title": "A good title for the post", "url": "u", "seo": {"keyword": "x", "locked": True},
+                "facts": [], "links": [], "tucked": 0, "titleRemoved": False, "words": 800, "titleOptions": [], "checks": []}
+        body = self.BODY.replace("Intro paragraph without the phrase.", "Intro about ai in marketing.").replace("## One", "## AI in marketing")
+        props = {"id": "p", "title": prep["title"], "meta": dict(meta or {"primaryKeyword": "ai in marketing"}),
+                 "primaryKeyword": "ai in marketing", "description": "", "tags": [], "cluster": "", "contentType": "", "slug": ""}
+        with mock.patch.object(writer, "prepare_draft", return_value=prep), \
+             mock.patch.object(writer.notion, "get_page", return_value={}), \
+             mock.patch.object(writer.notion, "page_props", return_value=props), \
+             mock.patch.object(writer.notion, "read_page_markdown", return_value=body), \
+             mock.patch.object(writer.guide, "load", return_value=("guide", None)), \
+             mock.patch.object(writer.llm, "generate_json", return_value=ai_answer), \
+             mock.patch.object(writer.notion, "update_props", side_effect=lambda pid, **kw: saved.update(kw)):
+            return writer.review_draft("p", writer.Deadline(300)), saved
+
+    def test_clean_post_passes_and_is_remembered(self):
+        result, saved = self._review({"must": [], "could": []})
+        self.assertTrue(result["passed"])
+        self.assertEqual(saved["meta"]["reviewPassedFor"], saved["meta"]["review"]["for"])
+
+    def test_guide_breaks_block_publishing(self):
+        result, saved = self._review({"must": [{"where": "In today's fast-paced world", "problem": "Banned phrase", "fix": "Cut it"}]})
+        self.assertFalse(result["passed"])
+        self.assertNotIn("reviewPassedFor", saved["meta"])
+        self.assertIn("In today's fast-paced world", result["fixText"])
+
+    def test_status_follows_the_text(self):
+        from lib import writer
+        fp = writer.text_fingerprint("text")
+        cases = [({"reviewPassedFor": fp}, True, None), ({"reviewBypassedFor": fp}, True, None),
+                 ({"seoFor": fp}, True, None), ({"review": {"for": fp, "must": [1]}}, False, False),
+                 ({"review": {"for": "old", "must": [1]}}, False, True)]
+        for meta, ok, stale in cases:
+            with mock.patch.object(writer.notion, "get_page", return_value={}), \
+                 mock.patch.object(writer.notion, "page_props", return_value={"meta": meta, "title": "T"}), \
+                 mock.patch.object(writer.notion, "read_page_markdown", return_value="text"):
+                st = writer.review_status("p")
+            self.assertEqual(st["ok"], ok, meta)
+            if stale is not None:
+                self.assertEqual(st["stale"], stale, meta)

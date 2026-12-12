@@ -255,6 +255,7 @@ def save_draft_to_notion(draft: Dict[str, Any], idea_id: Optional[str] = None,
                          interview_id: Optional[str] = None) -> Dict[str, Any]:
     blocks = notion.markdown_to_blocks(draft["bodyMarkdown"])
     meta = draft_meta(draft)
+    meta["seoFor"] = text_fingerprint(draft["bodyMarkdown"])
     if interview_id:  # lets 🔄 Rewrite start again from the conversation
         meta["interviewId"] = interview_id
     original = save_original(draft["title"], draft["bodyMarkdown"])
@@ -445,6 +446,323 @@ def _page_meta(props: Dict[str, Any]) -> Dict[str, Any]:
     return meta
 
 
+def text_fingerprint(body: str) -> str:
+    """Identifies the wording of a post, ignoring photo links (Notion changes those on every read)."""
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", body)
+    text = re.sub(r"\s+", " ", text).strip().lower()
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+
+
+def needs_seo(page_id: str) -> bool:
+    """True when the text changed since the SEO was last chosen (Amr wrote or edited it himself)."""
+    props = notion.page_props(notion.get_page(page_id))
+    body = notion.read_page_markdown(page_id, lambda url, caption, hosted: url)
+    return props["meta"].get("seoFor") != text_fingerprint(body)
+
+
+def _keyword_tips(title: str, meta: Dict[str, Any], body: str) -> List[str]:
+    """Plain checks of the text against the locked keyword: where an edit dropped it."""
+    keyword = content.one_line(meta.get("primaryKeyword")).lower()
+    if not keyword:
+        return []
+    labels = {c["label"]: c["ok"] for c in content.seo_report(title, meta, body)}
+    tips = []
+    if labels.get("Keyword appears in the opening paragraph") is False:
+        tips.append(f"\"{keyword}\" isn't in your first paragraph anymore. Working it back in helps Google.")
+    if labels.get("Keyword appears in a subheading") is False:
+        tips.append(f"No subheading mentions \"{keyword}\". One that does helps.")
+    if labels.get("Keyword appears in the title") is False:
+        tips.append(f"The title doesn't include \"{keyword}\".")
+    if labels.get("Keyword not stuffed") is False:
+        tips.append(f"\"{keyword}\" appears a lot now. Fewer mentions read better and rank better.")
+    return tips[:3]
+
+
+def optimize_seo(page_id: str, deadline: Deadline, force: bool = False) -> Dict[str, Any]:
+    """Picks the keyword, description, tags and topic for the post AS WRITTEN, right before publishing.
+    The text itself is never touched. Anything Amr typed into the Notion columns himself is kept.
+    Once a post is live its SEO is locked: later edits are only checked against the same keyword
+    (changing a live page's keyword resets what Google learned), unless Amr asks (force)."""
+    page = notion.get_page(page_id)
+    props = notion.page_props(page)
+    title = content.one_line(props["title"])
+    meta = dict(props["meta"])
+    body = notion.read_page_markdown(page_id, lambda url, caption, hosted: url)
+
+    if meta.get("seoChosen") and not force:
+        current = _page_meta(props)
+        meta["seoFor"] = text_fingerprint(body)
+        score = seo_score({**current, "title": title, "bodyMarkdown": body})
+        notion.update_props(page_id, meta=meta, extra={"SEO Score": score})
+        return {"locked": True, "keyword": current.get("primaryKeyword", ""),
+                "description": current.get("description", ""), "tags": current.get("tags") or [],
+                "score": score, "tips": _keyword_tips(title, current, body)}
+
+    # A column that differs from what the bot last saved was typed by Amr: he wins.
+    mine = {
+        "description": bool(props["description"]) and content.one_line(props["description"]) != content.one_line(meta.get("description")),
+        "primaryKeyword": bool(props["primaryKeyword"]) and props["primaryKeyword"] != meta.get("primaryKeyword"),
+        "tags": bool(props["tags"]) and list(props["tags"]) != list(meta.get("tags") or []),
+        "cluster": bool(props["cluster"]) and props["cluster"] != meta.get("cluster"),
+    }
+
+    queries = research_keywords(f"TITLE: {title}\n\n{body[:5000]}", deadline) if deadline.remaining() > 200 else []
+    known_tags, known_topics = notion.published_taxonomy()
+    failed = [c["label"] for c in content.seo_report(title, _page_meta(props), body) if not c["ok"]]
+    result = llm.generate_json(
+        prompts.SEO_TUNE_SYSTEM, prompts.seo_tune_prompt(title, body, queries, known_tags, known_topics, failed),
+        deadline, max_seconds=45, temperature=0.3,
+    )
+
+    keyword = content.one_line(result.get("primaryKeyword")).lower()
+    description = content.one_line(result.get("description"))
+    content_type = str(result.get("contentType") or "").strip().lower()
+    new = {
+        "primaryKeyword": props["primaryKeyword"] if mine["primaryKeyword"] else keyword,
+        "secondaryKeywords": content.string_list(result.get("secondaryKeywords"), limit=5),
+        "description": content.one_line(props["description"]) if mine["description"] else description,
+        "tags": list(props["tags"]) if mine["tags"] else _clean_tags(result.get("tags"), 4),
+        "cluster": props["cluster"] if mine["cluster"] else content.one_line(result.get("cluster")),
+        "contentType": content_type if content_type in CONTENT_TYPES else meta.get("contentType", ""),
+        "searchIntent": content.one_line(result.get("searchIntent")),
+        "socialPost": str(result.get("socialPost") or "").strip(),
+    }
+    meta.update({k: v for k, v in new.items() if v})
+    options = [t for t in content.string_list(result.get("titleOptions"), limit=2) if t.strip() and t != title]
+    if options:
+        meta["titleOptions"] = options
+    queries_for_photos = content.string_list(result.get("imageQueries"), limit=3)
+    if queries_for_photos:
+        meta["imageQueries"] = queries_for_photos
+    meta["seoFor"] = text_fingerprint(body)
+    meta["seoChosen"] = True  # picked for Amr's own text: locks once the post is live
+    meta["searchQueries"] = queries[:10]
+    score = seo_score({**meta, "title": title, "bodyMarkdown": body})
+    notion.update_props(page_id, meta=meta, extra={
+        "Description": meta.get("description", ""),
+        "Primary Keyword": meta.get("primaryKeyword", ""),
+        "Tags": meta.get("tags") or [],
+        "Cluster": meta.get("cluster", ""),
+        "Content Type": meta.get("contentType", ""),
+        "SEO Score": score,
+    })
+    return {"locked": False, "keyword": meta.get("primaryKeyword", ""), "description": meta.get("description", ""),
+            "tags": meta.get("tags") or [], "score": score,
+            "tips": content.string_list(result.get("tips"), limit=3)}
+
+
+def needs_prepare(page_id: str) -> bool:
+    """True for a post whose current text Mr. Blog hasn't gone over yet: one Amr wrote elsewhere and
+    pasted in, or edited after the last check. His own unchanged drafts don't need it."""
+    props = notion.page_props(notion.get_page(page_id))
+    meta = props["meta"]
+    body = notion.read_page_markdown(page_id, lambda url, caption, hosted: url)
+    fingerprint = text_fingerprint(body)
+    return fingerprint not in (meta.get("seoFor"), meta.get("preparedFor"))
+
+
+def fact_check(title: str, body: str, deadline: Deadline) -> List[str]:
+    if not config.RESEARCH_ENABLED or deadline.remaining() < 90:
+        return []
+    try:
+        text = gemini.generate(prompts.FACTCHECK_SYSTEM, prompts.factcheck_prompt(title, body), deadline,
+                               search=True, max_seconds=50)["text"].strip()
+    except gemini.GeminiError as exc:
+        print(f"[factcheck] skipped: {exc}")
+        return []
+    if text.upper().startswith("OK"):
+        return []
+    return [ln.lstrip("-• ").strip() for ln in text.splitlines() if ln.strip().startswith(("-", "•"))][:4]
+
+
+def suggest_links_out(title: str, body: str, slug: str, deadline: Deadline) -> List[Dict[str, str]]:
+    """Up to 2 light edits that link this post to older ones, on words already there. Not applied yet."""
+    if deadline.remaining() < 60:
+        return []
+    posts = [p for p in github.existing_posts(limit=30) if not p["url"].rstrip("/").endswith(f"/{slug}")]
+    if not posts:
+        return []
+    try:
+        raw = llm.generate_json(prompts.LINK_OUT_SYSTEM, prompts.link_out_prompt(title, body, posts),
+                                deadline, max_seconds=35).get("links")
+    except llm.LLMError as exc:
+        print(f"[links] skipped: {exc}")
+        return []
+    allowed = {p["url"].rstrip("/") for p in posts}
+    out: List[Dict[str, str]] = []
+    for item in raw if isinstance(raw, list) else []:
+        find, replace = str(item.get("find") or ""), str(item.get("replace") or "")
+        target = re.search(r"\]\((/blog/[^)\s]+)\)", replace)
+        if not find or body.count(find) != 1 or not target or target.group(1).rstrip("/") not in allowed:
+            continue
+        if _strip_links(replace) != find or find.lstrip().startswith(("#", "-", ">")) or "](" in find:
+            continue  # links only: the words themselves must stay exactly as Amr wrote them
+        out.append({"find": find, "replace": replace, "title": content.one_line(item.get("title"))})
+    return out[:2]
+
+
+def _issue(where: str, problem: str, fix: str) -> Dict[str, str]:
+    return {"where": content.one_line(where)[:200], "problem": content.one_line(problem), "fix": content.one_line(fix)}
+
+
+def system_checks(title: str, meta: Dict[str, Any], body: str) -> Tuple[List[Dict[str, str]], List[Dict[str, str]]]:
+    """The rules that can be checked exactly, written as fixes that point at the text. (must, could)"""
+    must: List[Dict[str, str]] = []
+    could: List[Dict[str, str]] = []
+    keyword = content.one_line(meta.get("primaryKeyword")).lower()
+    slug = content.slugify(title) or "post"
+    for problem in content.validate_for_publish(title, slug, body):
+        must.append(_issue("Whole post", problem, "Fix this before publishing."))
+    ok = {c["label"]: c["ok"] for c in content.seo_report(title, meta, body)}
+    first_para = next((p for p in re.split(r"\n\s*\n", body.strip()) if p and not p.startswith(("#", "!["))), "")
+    headings = re.findall(r"^#{2,3}\s+(.+)$", body, flags=re.MULTILINE)
+    if not 20 <= len(title) <= 65:
+        must.append(_issue(f"Title: {title}", f"The title is {len(title)} characters; Google cuts titles after about 65.",
+                           "Make it 20-65 characters and keep the claim."))
+    if keyword and ok.get("Keyword appears in the opening paragraph") is False:
+        must.append(_issue(f"Opening paragraph: {first_para[:160]}",
+                           f"The keyword \"{keyword}\" isn't in the first paragraph, which is what Google and AI answers read first.",
+                           f"Work \"{keyword}\" (or a very close form) into the first paragraph naturally, without changing its point."))
+    if keyword and ok.get("Keyword appears in a subheading") is False:
+        must.append(_issue("Subheadings: " + " | ".join(headings[:6]),
+                           f"No subheading mentions \"{keyword}\".",
+                           f"Rename ONE subheading so it includes \"{keyword}\" and still describes its section."))
+    if len(headings) < 3:
+        must.append(_issue("Structure", f"The post has {len(headings)} subheading(s).",
+                           "Split it into at least 3 sections with descriptive ## subheadings."))
+    if keyword and ok.get("Keyword not stuffed") is False:
+        must.append(_issue("Whole post", f"\"{keyword}\" is repeated too often; it reads as stuffing.",
+                           f"Keep \"{keyword}\" to a few natural mentions; use plain wording elsewhere."))
+    if keyword and ok.get("Keyword appears in the title") is False:
+        could.append(_issue(f"Title: {title}", f"The title doesn't include \"{keyword}\".",
+                            f"If it still sounds like you, work \"{keyword}\" into the title."))
+    if ok.get("Has a quotable blockquote") is False:
+        could.append(_issue("Whole post", "There's no standout quotable line.",
+                            "Turn your sharpest one-line point into a quote block (> ...)."))
+    if content.word_count(body) < 700:
+        could.append(_issue("Whole post", f"{content.word_count(body)} words; posts under 700 rarely rank.",
+                            "Only if you have more to say: deepen one section with an example."))
+    return must, could
+
+
+def fix_list_text(title: str, keyword: str, must: List[Dict[str, str]], could: List[Dict[str, str]]) -> str:
+    """The review as one message Amr can paste into ChatGPT or Claude as-is."""
+    lines = [f"Revise my blog post \"{title}\". Fix ONLY the points below and keep everything else exactly "
+             "as it is: same words, same structure, same voice, same opinions. Return the full post.",
+             ""]
+    if keyword:
+        lines += [f"Main search keyword (use it naturally, never stuff it): {keyword}", ""]
+    lines.append("Must fix:")
+    for i, item in enumerate(must, 1):
+        lines.append(f"{i}. Where: \"{item['where']}\"\n   Problem: {item['problem']}\n   Fix: {item['fix']}")
+    if could:
+        lines += ["", "Optional (only if it keeps my voice):"]
+        lines += [f"- Where: \"{c['where']}\" Problem: {c['problem']} Fix: {c['fix']}" for c in could]
+    return "\n".join(lines)
+
+
+def review_draft(page_id: str, deadline: Deadline, progress=lambda _msg: None) -> Dict[str, Any]:
+    """Mr. Blog's review of a post Amr wrote himself, against the system: it tidies the page, does
+    the SEO, fact-checks, suggests links, and lists every place the TEXT breaks the system, pointing
+    at the actual sentences. The post can only go live once nothing is left to fix (or Amr overrides)."""
+    result = prepare_draft(page_id, deadline, progress)
+    props = notion.page_props(notion.get_page(page_id))
+    meta = dict(props["meta"])
+    body = notion.read_page_markdown(page_id, lambda url, caption, hosted: url)
+    title = result["title"]
+    current = _page_meta(props)
+    keyword = content.one_line(current.get("primaryKeyword")).lower()
+
+    must, could = system_checks(title, current, body)
+    must += [_issue(f.split(":", 1)[0], "This claim looks wrong or outdated.", f) for f in result["facts"]]
+    previous = [f"{i.get('where')}: {i.get('fix')}" for i in (meta.get("review") or {}).get("must", [])]
+    progress("🧐 Reviewing your text against the writing guide...")
+    try:
+        guide_md, _ = guide.load()
+        found = [f"{i['where']}: {i['problem']}" for i in must + could]
+        judged = llm.generate_json(prompts.REVIEW_SYSTEM,
+                                   prompts.review_prompt(title, keyword, body, guide_md, found, previous),
+                                   deadline, tier="pro", max_seconds=90, temperature=0.2)
+        for key, bucket, cap in (("must", must, 6), ("could", could, 4)):
+            for item in (judged.get(key) or [])[:cap] if isinstance(judged.get(key), list) else []:
+                if isinstance(item, dict) and item.get("fix"):
+                    bucket.append(_issue(item.get("where", ""), item.get("problem", ""), item.get("fix", "")))
+    except (llm.LLMError, RuntimeError) as exc:
+        print(f"[review] AI review skipped: {exc}")
+
+    fingerprint = text_fingerprint(body)
+    meta["review"] = {"for": fingerprint, "must": must[:10], "could": could[:6]}
+    if not must:
+        meta["reviewPassedFor"] = fingerprint
+    notion.update_props(page_id, meta=meta)
+    result.update({"must": must[:10], "could": could[:6], "passed": not must, "keyword": keyword,
+                   "fixText": fix_list_text(title, keyword, must[:10], could[:6]) if must else ""})
+    return result
+
+
+def review_status(page_id: str) -> Dict[str, Any]:
+    """Where a post stands. ok: may go live as is. stale: text changed since the last review."""
+    props = notion.page_props(notion.get_page(page_id))
+    meta = props["meta"]
+    fingerprint = text_fingerprint(notion.read_page_markdown(page_id, lambda url, caption, hosted: url))
+    if fingerprint in (meta.get("seoFor"), meta.get("reviewPassedFor"), meta.get("reviewBypassedFor")):
+        return {"ok": True}
+    review = meta.get("review") or {}
+    if review.get("for") == fingerprint:
+        return {"ok": False, "stale": False, "review": review, "title": props["title"],
+                "keyword": content.one_line(meta.get("primaryKeyword")).lower()}
+    return {"ok": False, "stale": True}
+
+
+def bypass_review(page_id: str) -> None:
+    """Amr chose to publish without fixing: remember it, for this exact text only."""
+    props = notion.page_props(notion.get_page(page_id))
+    meta = dict(props["meta"])
+    meta["reviewBypassedFor"] = text_fingerprint(notion.read_page_markdown(page_id, lambda url, caption, hosted: url))
+    notion.update_props(page_id, meta=meta)
+
+
+def prepare_draft(page_id: str, deadline: Deadline, progress=lambda _msg: None) -> Dict[str, Any]:
+    """Everything Mr. Blog does around a draft except the writing, for a post Amr wrote himself:
+    tidy the page, SEO, fact check, internal links, title options and photo searches.
+    Amr's words are never changed; links are only suggested."""
+    page = notion.get_page(page_id)
+    title = content.one_line(notion.page_props(page)["title"])
+    tucked = notion.tuck_bot_notes(page_id)
+    title_removed = notion.remove_title_heading(page_id, title)
+
+    progress("🔍 SEO: finding what people search for and fitting it to your text...")
+    seo = optimize_seo(page_id, deadline)
+
+    props = notion.page_props(notion.get_page(page_id))
+    body = notion.read_page_markdown(page_id, lambda url, caption, hosted: url)
+    progress("🔎 Fact-checking names, numbers and dates...")
+    facts = fact_check(title, body, deadline)
+    links = suggest_links_out(title, body, content.slugify(props["slug"], fallback=content.slugify(title)), deadline)
+
+    meta = dict(props["meta"])
+    meta["preparedFor"] = text_fingerprint(body)
+    meta["handWritten"] = True
+    notion.update_props(page_id, meta=meta, extra={"Words": content.word_count(body)})
+    return {
+        "id": props["id"], "title": title, "url": props["url"], "seo": seo, "facts": facts, "links": links,
+        "tucked": tucked, "titleRemoved": title_removed, "words": content.word_count(body),
+        "titleOptions": content.string_list(meta.get("titleOptions"), limit=2),
+        "checks": content.seo_report(title, _page_meta(props), body),
+    }
+
+
+def apply_links_out(page_id: str, links: List[Dict[str, str]]) -> List[str]:
+    added = []
+    for link in links:
+        try:
+            if notion.replace_text_in_page(page_id, link["find"], link["replace"]):
+                added.append(link.get("title") or link["replace"])
+        except RuntimeError:
+            continue
+    return added
+
+
 def preview_key(page_id: str) -> str:
     """The secret part of a preview link: only the bot can make it, so drafts stay private."""
     secret = (config.TELEGRAM_WEBHOOK_SECRET or config.NOTION_TOKEN).encode()
@@ -517,7 +835,12 @@ def publish(page_id: str) -> Dict[str, Any]:
 
     live_url = f"{config.SITE_URL}/blog/{slug}"
     published_on = content.parse_frontmatter(post_file).get("date") or ""
-    notion.update_props(page_id, status="Published", slug=slug, extra={
+    stored = dict(props["meta"])
+    stored["seoLocked"] = True
+    stored["preparedFor"] = text_fingerprint(body)  # the live text: later edits show up as changes
+    if stored.get("seoFor") == text_fingerprint(body):
+        stored["seoChosen"] = True  # the live text is the text the SEO was picked for
+    notion.update_props(page_id, status="Published", slug=slug, meta=stored, extra={
         "Live URL": live_url,
         "Published Date": str(published_on)[:10],
         "Words": content.word_count(body),

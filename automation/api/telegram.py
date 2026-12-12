@@ -39,19 +39,16 @@ HELP_TEXT = (
     "3. Edit in Notion if you like, or use the buttons: <b>✏️ Revise</b> (your changes), <b>🔄 Rewrite</b> "
     "(from scratch), <b>📏 Longer</b> (deeper version), <b>🖼 Photos</b> (pick a cover).\n"
     "4. Tap <b>🚀 Publish</b>, confirm, and it goes live on amrz9.com.\n\n"
+    "<b>Wrote it with another AI?</b> Paste the final draft into its Notion page (under my notes is fine), "
+    "set it to <b>Draft</b> and send me \"publish\". I review it against the system (SEO, facts, structure, your "
+    "writing guide) without touching your words. If something's off, I send a fix list you can paste into "
+    "ChatGPT or Claude; put the result back in Notion and tap 🔁 Review again. Once it passes, it goes live.\n\n"
     "<b>Commands</b>\n"
-    "/new: start a fresh topic\n"
-    "/idea &lt;thought&gt;: save an idea to Notion for later\n"
-    "/ideas: pick a saved idea and start the interview\n"
-    "/draft: write the article from our conversation\n"
-    "/revise &lt;what to change&gt;: revise the latest draft\n"
-    "/drafts: list unpublished drafts\n"
-    "/subscribers: who signed up for your newsletter\n"
-    "/refresh: update an older post with current facts\n"
-    "\nSchedule a post: set it to <b>Ready</b> with a <b>Published Date</b> in Notion and I publish it "
-    "that morning.\n"
-    "/cancel: stop waiting for revision instructions\n"
-    "/status: check the bot's setup"
+    "/new: start a new post\n"
+    "/drafts: posts waiting to go live\n"
+    "/ideas: your saved ideas\n\n"
+    "<i>Also there if you need them: /idea (save a thought), /refresh (update an old post), "
+    "/subscribers, /status.</i>"
 )
 
 
@@ -68,6 +65,125 @@ def draft_buttons(page_id: str, title_options: Optional[list] = None):
         rows.append([(f"🔤 {label}", f"t:{idx}:{page_id}")])
     rows.append([("🗄 Archive", f"archive:{page_id}")])
     return rows
+
+
+def review_buttons(page_id: str, r: Dict[str, Any]):
+    rows = [[("👀 Preview", writer.preview_url(page_id))]]
+    if r.get("passed"):
+        rows.append([("🚀 Publish", f"publish:{page_id}")])
+    else:
+        rows.append([("🔁 Review again", f"rev:{page_id}")])
+    extra = [("🖼 Photos", f"ph:{page_id}")]
+    if r.get("links"):
+        extra.insert(0, ("🔗 Add the links", f"lnk:{page_id}"))
+    rows.append(extra)
+    for idx, option in enumerate((r.get("titleOptions") or [])[:2]):
+        label = option if len(option) <= 40 else option[:38] + "…"
+        rows.append([(f"🔤 {label}", f"t:{idx}:{page_id}")])
+    if not r.get("passed"):
+        rows.append([("⚠️ Publish anyway", f"byp:{page_id}")])
+    return rows
+
+
+def send_review(chat_id: int, r: Dict[str, Any]) -> None:
+    seo = r["seo"]
+    must, could = r["must"], r["could"]
+    head = (f"✅ <b>Passed my review:</b> {esc(r['title'])}" if r["passed"]
+            else f"🛠 <b>Review:</b> {esc(r['title'])}\n<b>{len(must)} thing(s) to fix before it goes live.</b>")
+    lines = [head, f"📏 {r['words']} words", ""]
+    tidy = []
+    if r["tucked"]:
+        tidy.append("moved my idea notes into a closed toggle (they won't be published)")
+    if r["titleRemoved"]:
+        tidy.append("removed a heading that repeated the title")
+    if tidy:
+        lines += ["🧹 I tidied: " + "; ".join(tidy) + ".", ""]
+    if seo.get("locked"):
+        lines.append(f"🔒 <b>Keyword (locked):</b> {esc(seo['keyword'])}")
+    else:
+        lines += [f"🎯 <b>Keyword:</b> {esc(seo['keyword'])}", f"📄 <b>Description:</b> {esc(seo['description'])}",
+                  f"🏷 <b>Tags:</b> {esc(', '.join(seo['tags']))}"]
+    if must:
+        lines += ["", "<b>Must fix:</b>"] + [f"  {i}. {esc(m['problem'])}" for i, m in enumerate(must, 1)]
+    if could:
+        lines += ["", "<i>Optional:</i>"] + [f"  • {esc(c['problem'])}" for c in could]
+    if r["links"]:
+        lines += ["", "🔗 I can link these older posts from your text (same words, just the link): "
+                  + esc(", ".join(l["title"] or "older post" for l in r["links"]))]
+    if must:
+        lines += ["", "👇 Next message: the full fix list. Long-press, copy, paste it into ChatGPT or Claude with "
+                  "your post, put the result back in Notion, then tap <b>🔁 Review again</b>."]
+    send(chat_id, "\n".join(lines), None if must else review_buttons(r["id"], r))
+    if must:
+        text = r["fixText"]
+        for start in range(0, len(text), 3900):
+            send(chat_id, esc(text[start:start + 3900]))
+        send(chat_id, "When you've pasted the fixed version into Notion:", review_buttons(r["id"], r))
+
+
+def do_review(chat_id: int, page_id: str, deadline: Deadline, state: notion.BotState,
+              then_publish: bool = False) -> Dict[str, Any]:
+    send(chat_id, "🧐 Reviewing your post against the system: SEO, facts, structure, your writing guide. "
+                  "I don't change your words...")
+    result = writer.review_draft(page_id, deadline, progress=lambda m: send(chat_id, m))
+    if result["links"]:
+        state.set("pendingLinks", {"page": page_id, "links": result["links"]})
+    send_review(chat_id, result)
+    if result["passed"] and then_publish:
+        do_publish(chat_id, page_id, deadline, state)
+    return result
+
+
+def resend_review(chat_id: int, page_id: str, status: Dict[str, Any]) -> None:
+    review = status["review"]
+    r = {"id": page_id, "passed": False, "links": [], "titleOptions": []}
+    send(chat_id, f"🛠 <b>{esc(status['title'])}</b> hasn't changed in Notion since my review, so these "
+                  f"{len(review['must'])} thing(s) are still open:\n"
+                  + "\n".join(f"  {i}. {esc(m['problem'])}" for i, m in enumerate(review["must"], 1)))
+    send(chat_id, esc(writer.fix_list_text(status["title"], status.get("keyword", ""), review["must"], review.get("could", []))))
+    send(chat_id, "Paste the fixed version into Notion, then:", review_buttons(page_id, r))
+
+
+def do_review_again(chat_id: int, page_id: str, deadline: Deadline, state: notion.BotState) -> None:
+    status = writer.review_status(page_id)
+    if status["ok"]:
+        send(chat_id, "✅ This version already passed.", [[("👀 Preview", writer.preview_url(page_id))],
+                                                          [("🚀 Publish", f"publish:{page_id}")]])
+    elif not status["stale"]:
+        resend_review(chat_id, page_id, status)
+    else:
+        do_review(chat_id, page_id, deadline, state)
+
+
+def do_bypass_ask(chat_id: int, page_id: str) -> None:
+    status = writer.review_status(page_id)
+    open_items = len((status.get("review") or {}).get("must", [])) if not status.get("ok") else 0
+    send(chat_id, f"⚠️ <b>Publishing anyway skips the system.</b>\n{open_items or 'Some'} thing(s) I flagged stay in "
+                  "the live post, and Google and readers see it as it is. Fixing usually takes one round "
+                  "with ChatGPT or Claude.\n\nAre you sure?",
+         [[("🛠 No, I'll fix them", "noop")],
+          [(f"Yes, publish with {open_items or 'the'} issue(s)", f"byp2:{page_id}")]])
+
+
+def do_bypass(chat_id: int, page_id: str, deadline: Deadline, state: notion.BotState) -> None:
+    writer.bypass_review(page_id)
+    send(chat_id, "OK, publishing this version as it is. (Noted in Notion that it skipped the review.)")
+    do_publish(chat_id, page_id, deadline, state)
+
+
+def do_add_links(chat_id: int, page_id: str, state: notion.BotState) -> None:
+    pending = state.get("pendingLinks") or {}
+    if pending.get("page") != page_id:
+        send(chat_id, "Those link suggestions expired. Send /drafts and I'll look again.")
+        return
+    added = writer.apply_links_out(page_id, pending.get("links") or [])
+    state.data.pop("pendingLinks", None)
+    state.save()
+    if added:
+        send(chat_id, "🔗 Added links to: " + esc(", ".join(added)) + ". Nothing else changed.",
+             [[("👀 Preview", writer.preview_url(page_id))], [("🚀 Publish", f"publish:{page_id}")]])
+    else:
+        send(chat_id, "I couldn't add those links (the text changed since). Nothing was touched.")
 
 
 def seo_lines(title: str, meta: Dict[str, Any], body: str) -> str:
@@ -418,7 +534,28 @@ def show_revision(chat_id: int, result: Dict[str, Any], state: notion.BotState, 
 
 
 def do_publish(chat_id: int, page_id: str, deadline: Deadline, state: Optional[notion.BotState] = None,
-               check_images: bool = True) -> None:
+               check_images: bool = True, review: bool = True) -> None:
+    """review=False is the morning schedule: nobody is watching, so a failed review holds the post."""
+    # The gate: a post goes live only once its current text passed Mr. Blog's review (or Amr overrode it).
+    if state is not None:
+        status = writer.review_status(page_id)
+        if not status["ok"]:
+            if not status["stale"]:
+                resend_review(chat_id, page_id, status)
+                return
+            if deadline.remaining() < 200:
+                send(chat_id, "I need a few minutes to review this first. Tap to start.",
+                     [[("🧐 Review it", f"rev:{page_id}")]])
+                return
+            result = do_review(chat_id, page_id, deadline, state)
+            if not result["passed"]:
+                if not review:
+                    send(chat_id, "📅 I held this one back instead of publishing it on schedule. Fix the points above "
+                                  "and tap 🔁 Review again.")
+                return
+            if deadline.remaining() < 150:
+                send(chat_id, "Passed. Tap Publish to put it live.", [[("🚀 Publish", f"publish:{page_id}")]])
+                return
     if check_images and state is not None:
         broken = writer.broken_images(page_id)
         if broken:
@@ -463,6 +600,28 @@ def do_publish(chat_id: int, page_id: str, deadline: Deadline, state: Optional[n
         send(chat_id, "📡 Search engines notified (IndexNow: Bing, Yandex and others).")
     else:
         send(chat_id, f"📡 IndexNow ping skipped: {esc(ping['reason'])}. Search engines will still find it via the sitemap.")
+
+
+def send_seo_result(chat_id: int, page_id: str, seo: Dict[str, Any]) -> None:
+    tips = "".join(f"\n  • {esc(t)}" for t in seo["tips"])
+    if seo.get("locked"):
+        head = (f"🔒 <b>SEO kept as it was</b> ({round(seo['score'] * 100)}%), so Google doesn't have to start over.\n"
+                f"Keyword: <b>{esc(seo['keyword'])}</b>")
+        tail = (f"\n\n<i>Your edits dropped the keyword from a few useful spots (optional):</i>{tips}" if tips
+                else "\nYour edits still fit the keyword. 👍")
+        send(chat_id, head + tail, [[("🔍 Pick new SEO", f"seo:{page_id}")]])
+        return
+    send(chat_id, f"🔍 <b>SEO done</b> ({round(seo['score'] * 100)}%)\n"
+                  f"Keyword: <b>{esc(seo['keyword'])}</b>\nDescription: {esc(seo['description'])}\n"
+                  f"Tags: {esc(', '.join(seo['tags']))}\n<i>This stays locked once the post is live.</i>"
+                  + (f"\n\n<i>Optional tweaks you could make in Notion:</i>{tips}" if tips else ""))
+
+
+def do_new_seo(chat_id: int, page_id: str, deadline: Deadline) -> None:
+    send(chat_id, "🔍 Picking new SEO for this post from its current text...")
+    send_seo_result(chat_id, page_id, writer.optimize_seo(page_id, deadline, force=True))
+    send(chat_id, "Saved in Notion. Publish to put it live.", [[("👀 Preview", writer.preview_url(page_id))],
+                                                              [("🚀 Publish", f"publish:{page_id}")]])
 
 
 def send_distribution_kit(chat_id: int, result: Dict[str, Any], deadline: Deadline) -> None:
@@ -595,14 +754,52 @@ def do_start_idea(chat_id: int, idea_id: str, state: notion.BotState, deadline: 
     reply_to_latest(chat_id, transcript, state, deadline)
 
 
-def do_list_drafts(chat_id: int) -> None:
-    drafts = [notion.page_props(p) for p in notion.recent_drafts()]
-    if not drafts:
-        send(chat_id, "No unpublished drafts. Send me a topic to start one.")
+def waiting_posts(state: notion.BotState) -> List[Dict[str, Any]]:
+    """Drafts, Ready posts, and live posts Amr edited since they went out, with their review status."""
+    items = []
+    for page in notion.recent_drafts():
+        items.append({**notion.page_props(page), "live": False})
+    for page in notion.recently_published(days=14):
+        props = notion.page_props(page)
+        if not str(props["slug"]).startswith("_"):
+            items.append({**props, "live": True})
+    out = []
+    for item in items:
+        try:
+            status = writer.review_status(item["id"])
+        except Exception as exc:
+            print(f"[status] {redact(str(exc))[:200]}")
+            continue
+        if item["live"] and status["ok"]:
+            continue  # live and unchanged: nothing to do
+        out.append({**item, "status": status})
+    return out
+
+
+def do_list_drafts(chat_id: int, deadline: Optional[Deadline] = None,
+                   state: Optional[notion.BotState] = None, ping: bool = False) -> None:
+    items = waiting_posts(state) if state is not None else [
+        {**notion.page_props(p), "live": False, "status": {"ok": False, "stale": True}} for p in notion.recent_drafts()]
+    if not items:
+        send(chat_id, "Nothing waiting to go live. Send me a topic, or paste a finished post into Notion "
+                      "and set it to Draft.")
         return
-    for d in drafts:
-        send(chat_id, f'📝 <b>{esc(d["title"])}</b>\n<a href="{esc(d["url"])}">Open in Notion</a>',
-             draft_buttons(d["id"]))
+    if ping and len(items) == 1 and deadline is not None and state is not None:
+        do_publish(chat_id, items[0]["id"], deadline, state)  # one post waiting: review it and publish
+        return
+    for d in items:
+        st = d["status"]
+        if st["ok"]:
+            line = "✅ passed review" if not d["live"] else "✅ ready to update"
+        elif not st["stale"]:
+            line = f"🛠 {len(st['review']['must'])} thing(s) to fix"
+        else:
+            line = "✏️ edited since it went live: needs a review" if d["live"] else "🧐 not reviewed yet"
+        buttons = [[("👀 Preview", writer.preview_url(d["id"]))],
+                   [("🚀 Publish" if st["ok"] else "🧐 Review & publish", f"publish:{d['id']}")]]
+        if not d["live"] and not d["meta"].get("handWritten") and d["status"].get("ok"):
+            buttons = draft_buttons(d["id"], d["meta"].get("titleOptions"))
+        send(chat_id, f'📝 <b>{esc(d["title"])}</b>\n{line}\n<a href="{esc(d["url"])}">Open in Notion</a>', buttons)
 
 
 def do_choose_title(chat_id: int, idx: int, page_id: str) -> None:
@@ -669,6 +866,16 @@ def handle_callback(cb: Dict[str, Any], state: notion.BotState, deadline: Deadli
         do_notes_done(chat_id, state, deadline)
     elif data.startswith("ph:"):
         offer_photos(chat_id, data.split(":", 1)[1], None, state, deadline)
+    elif data.startswith(("rev:", "prep:")):
+        do_review_again(chat_id, data.split(":", 1)[1], deadline, state)
+    elif data.startswith("byp:"):
+        do_bypass_ask(chat_id, data.split(":", 1)[1])
+    elif data.startswith("byp2:"):
+        do_bypass(chat_id, data.split(":", 1)[1], deadline, state)
+    elif data.startswith("lnk:"):
+        do_add_links(chat_id, data.split(":", 1)[1], state)
+    elif data.startswith("seo:"):
+        do_new_seo(chat_id, data.split(":", 1)[1], deadline)
     elif data.startswith("pubf:"):
         state.data.pop("pendingImages", None)
         state.save()
@@ -764,7 +971,7 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
         do_draft(chat_id, state, deadline)
         return
     if command == "/drafts":
-        do_list_drafts(chat_id)
+        do_list_drafts(chat_id, deadline, state)
         return
     if command == "/cancel":
         state.data.pop("awaitingIdea", None)
@@ -780,6 +987,13 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
             send(chat_id, "✏️ What should I change?")
         else:
             do_revise(chat_id, target, arg.strip(), state, deadline)
+        return
+
+    # "Hey Mr. Blog, let's publish this": show what's waiting to go live (getting pasted drafts ready).
+    if (text and not voice and len(text) <= 60 and re.search(r"\bpublish\b", text.lower())
+            and not (state.get("awaitingIdea") or state.get("awaitingRevision") or state.get("awaitingBrief")
+                     or state.get("awaitingNotes") is not None)):
+        do_list_drafts(chat_id, deadline, state, ping=True)
         return
 
     # Files to keep with an idea: "upload this under the Dune idea" (as the caption, as a reply to
@@ -895,7 +1109,7 @@ def incoming_attachment(msg: Dict[str, Any]):
     return "unsupported"
 
 
-RETRYABLE = ("pubf:", "up:", "draft_now", "idea:", "rf:", "go:", "retry", "rw:", "long:", "notes_done", "ph:", "write")
+RETRYABLE = ("rev:", "byp2:", "seo:", "pubf:", "up:", "draft_now", "idea:", "rf:", "go:", "retry", "rw:", "long:", "notes_done", "ph:", "write")
 
 
 GITHUB_KEY_HELP = (
@@ -958,8 +1172,23 @@ def run_daily(deadline: Deadline) -> Dict[str, Any]:
             break
         props = notion.page_props(page)
         send(chat_id, f"📅 Scheduled for today: <b>{esc(props['title'])}</b>")
-        do_publish(chat_id, props["id"], deadline, state)
+        do_publish(chat_id, props["id"], deadline, state, review=False)
         published += 1
+
+    # Drafts Amr pasted in since yesterday: get them ready and tell him, so he only has to tap Publish.
+    prepared = 0
+    for page in notion.recent_drafts():
+        if deadline.remaining() < 220 or prepared >= 2:
+            break
+        props = notion.page_props(page)
+        try:
+            status = writer.review_status(props["id"])
+            if not status["ok"] and status["stale"]:
+                send(chat_id, f"👋 I spotted a draft you put in Notion: <b>{esc(props['title'])}</b>. Here's my review.")
+                do_review(chat_id, props["id"], deadline, state)
+                prepared += 1
+        except Exception as exc:
+            print(f"[daily prepare] {redact(str(exc))[:200]}")
 
     if now.weekday() == 6 and deadline.remaining() > 30:  # Sunday
         send_weekly_nudge(chat_id)
@@ -975,7 +1204,7 @@ def run_daily(deadline: Deadline) -> Dict[str, Any]:
         notes = [f"  • {esc(n)}" for n in lesson["voice"]] + [f'  • Never again: "{esc(b)}"' for b in lesson["banned"]]
         send(chat_id, f"🧠 <b>Learned from your edits to</b> {esc(lesson['title'])}:\n" + "\n".join(notes)
              + "\n\nAdded to your writing guide in Notion. Change it there any time.")
-    return {"published": published, "learned": len(learned)}
+    return {"published": published, "prepared": prepared, "learned": len(learned)}
 
 
 def send_weekly_nudge(chat_id: Any) -> None:

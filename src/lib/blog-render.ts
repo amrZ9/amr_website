@@ -417,7 +417,7 @@ export function markdownToHtml(markdown: string): string {
 /** A "Sources" or "References" section becomes a bullet list showing the first few links, with the
  * rest behind "Read more". Works for links written as a list or one per paragraph. */
 function collapseSources(blocks: string[], visible = 3): string[] {
-  const start = blocks.findIndex((b) => /^<h2 id="[^"]*">(Sources|References|Further reading)<\/h2>$/i.test(b));
+  const start = blocks.findIndex((b) => /^<h2 id="[^"]*">(Sources|References|Resources|Further reading|Citations|Bibliography|Works cited)<\/h2>$/i.test(b));
   if (start === -1) return blocks;
   let end = start + 1;
   while (end < blocks.length && !blocks[end].startsWith("<h2")) end++;

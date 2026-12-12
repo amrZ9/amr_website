@@ -112,6 +112,8 @@ class CronTests(Server):
         ready = {"id": "p1", "properties": {"Title": {"title": [{"plain_text": "Scheduled"}]}}}
         with mock.patch.object(telegram.notion, "BotState", FakeState), \
              mock.patch.object(telegram.notion, "scheduled_ready", return_value=[ready]), \
+             mock.patch.object(telegram.notion, "recent_drafts", return_value=[]), \
+             mock.patch.object(telegram.writer, "learn_from_published", return_value=[]), \
              mock.patch.object(telegram, "send"), \
              mock.patch.object(telegram, "send_weekly_nudge"), \
              mock.patch.object(telegram, "do_publish") as publish:
@@ -120,6 +122,7 @@ class CronTests(Server):
         self.assertEqual(first["published"], 1)
         self.assertIn("skipped", second)
         self.assertEqual(publish.call_args.args[1], "p1")
+        self.assertFalse(publish.call_args.kwargs.get("review", True))  # scheduled posts don't wait
 
 
 class LaunchKitTests(unittest.TestCase):
