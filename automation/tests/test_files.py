@@ -188,7 +188,7 @@ class PublishImageTests(unittest.TestCase):
     def test_outside_images_are_copied_and_dead_ones_left_out(self):
         from lib import writer
         seen = {}
-        def fake_read(page_id, handler):
+        def fake_read(page_id, handler, alts=None):
             seen["ok"] = handler("https://images.example.com/a.jpg", "live one", False)
             seen["dead"] = handler("https://expired.example.com/b.png?lease=x", "dead one", False)
             return "body"
@@ -507,6 +507,7 @@ class PastedDraftTests(unittest.TestCase):
     def test_passed_review_publishes(self):
         state = mock.Mock()
         with mock.patch.object(telegram.writer, "review_status", return_value={"ok": True}), \
+             mock.patch.object(telegram.writer, "missing_descriptions", return_value=[]), \
              mock.patch.object(telegram.writer, "broken_images", return_value=[]), \
              mock.patch.object(telegram, "send"), \
              mock.patch.object(telegram.writer, "publish", return_value={"ok": False, "problems": ["x"]}) as pub:
@@ -583,3 +584,72 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(st["ok"], ok, meta)
             if stale is not None:
                 self.assertEqual(st["stale"], stale, meta)
+
+
+class PhotoTests(unittest.TestCase):
+    def _photo(self, size, fmt="PNG"):
+        from io import BytesIO
+        from PIL import Image
+        img = Image.new("RGB", size)
+        for x in range(0, size[0], 7):  # some detail so it isn't trivially small
+            for y in range(0, size[1], 11):
+                img.putpixel((x, y), (x % 255, y % 255, (x * y) % 255))
+        out = BytesIO()
+        img.save(out, fmt)
+        return out.getvalue()
+
+    def test_big_photos_are_shrunk_to_webp(self):
+        from io import BytesIO
+        from PIL import Image
+        from lib import writer
+        data, ext = writer.optimize_image(self._photo((3000, 1700)), "png")
+        self.assertEqual(ext, "webp")
+        self.assertEqual(max(Image.open(BytesIO(data)).size), 1600)
+
+    def test_gifs_and_broken_files_are_left_alone(self):
+        from lib import writer
+        self.assertEqual(writer.optimize_image(b"GIF89a...", "gif"), (b"GIF89a...", "gif"))
+        self.assertEqual(writer.optimize_image(b"not an image", "jpg"), (b"not an image", "jpg"))
+
+    def test_amrs_description_goes_with_the_photo_and_caption_still_shows(self):
+        from lib import notion
+        block = {"id": "img1", "type": "image", "has_children": False,
+                 "image": {"type": "external", "external": {"url": "https://x/a.jpg"},
+                           "caption": [{"plain_text": "Credit: Disney", "annotations": {}}]}}
+        md = notion.blocks_to_markdown([block], lambda u, c, h: "/blog-media/p/a.webp", alts={"img1": "My words"})
+        self.assertEqual(md, '![My words](/blog-media/p/a.webp "Credit: Disney")')
+        plain = notion.blocks_to_markdown([block], lambda u, c, h: "/blog-media/p/a.webp")
+        self.assertEqual(plain, "![Credit: Disney](/blog-media/p/a.webp)")
+
+    def test_only_uncaptioned_undescribed_photos_are_asked_about(self):
+        from lib import writer
+        imgs = [{"id": "a", "caption": "Poster: Marvel", "url": "u", "hosted": False},
+                {"id": "b", "caption": "", "url": "u", "hosted": False},
+                {"id": "c", "caption": "", "url": "u", "hosted": False},
+                {"id": "d", "caption": "", "url": "u", "hosted": False}]
+        meta = {"imageAlts": {"c": "described"}, "altSkipped": ["d"]}
+        with mock.patch.object(writer.notion, "get_page", return_value={}), \
+             mock.patch.object(writer.notion, "page_props", return_value={"meta": meta}), \
+             mock.patch.object(writer.notion, "image_blocks", return_value=imgs):
+            self.assertEqual([m["id"] for m in writer.missing_descriptions("p")], ["b"])
+
+    def test_publish_asks_then_continues_after_the_last_answer(self):
+        state = FakeState()
+        missing = [{"id": "b", "caption": "", "url": "https://x/b.jpg", "hosted": True}]
+        with mock.patch.object(telegram.writer, "review_status", return_value={"ok": True}), \
+             mock.patch.object(telegram.writer, "broken_images", return_value=[]), \
+             mock.patch.object(telegram.writer, "missing_descriptions", return_value=missing), \
+             mock.patch.object(telegram.notion, "image_blocks", return_value=missing), \
+             mock.patch.object(telegram, "send_photo", return_value=True), \
+             mock.patch.object(telegram, "send"), \
+             mock.patch.object(telegram.writer, "publish") as pub:
+            telegram.do_publish(1, "p", telegram.Deadline(300), state)
+        pub.assert_not_called()
+        self.assertEqual(state.get("awaitingAlts")["ids"], ["b"])
+        with mock.patch.object(telegram.writer, "save_description") as save, \
+             mock.patch.object(telegram, "send"), \
+             mock.patch.object(telegram, "do_publish") as again:
+            telegram.handle_message({"chat": {"id": 1}, "text": "Our team's first moodboard, made with AI"},
+                                    state, telegram.Deadline(300))
+        save.assert_called_once_with("p", "b", "Our team's first moodboard, made with AI")
+        again.assert_called_once()

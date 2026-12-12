@@ -332,13 +332,16 @@ export function markdownToHtml(markdown: string): string {
     }
 
     // Standalone image
-    const imgMatch = line.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+    // ![description](src "caption"): the description is for Google and screen readers, the caption
+    // shows under the photo ("" = none). Without the "caption" part, the text in [] is both (older posts).
+    const imgMatch = line.match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)$/);
     if (imgMatch && /^(https?:\/\/|\/)/i.test(imgMatch[2])) {
       const alt = escapeHtml(imgMatch[1]);
       const src = escapeHtml(imgMatch[2]);
+      const caption = imgMatch[3] === undefined ? alt : escapeHtml(imgMatch[3]);
       blocks.push(
-        `<figure class="blog-figure"><img src="${src}" alt="${alt}" loading="lazy" />${
-          alt ? `<figcaption>${alt}</figcaption>` : ""
+        `<figure class="blog-figure"><img src="${src}" alt="${alt}" loading="lazy" decoding="async" />${
+          caption ? `<figcaption>${caption}</figcaption>` : ""
         }</figure>`
       );
       i++;
@@ -416,25 +419,69 @@ export function markdownToHtml(markdown: string): string {
 
 /** A "Sources" or "References" section becomes a bullet list showing the first few links, with the
  * rest behind "Read more". Works for links written as a list or one per paragraph. */
-function collapseSources(blocks: string[], visible = 3): string[] {
-  const start = blocks.findIndex((b) => /^<h2 id="[^"]*">(Sources|References|Resources|Further reading|Citations|Bibliography|Works cited)<\/h2>$/i.test(b));
-  if (start === -1) return blocks;
-  let end = start + 1;
-  while (end < blocks.length && !blocks[end].startsWith("<h2")) end++;
-  const section = blocks.slice(start + 1, end).join("\n");
+const SOURCES_HEADING =
+  /\b(sources?|references?|resources?|citations?|bibliography|works cited|further reading|reading list|links|notes|read more|learn more)\b/i;
+
+function sectionItems(section: string): string[] {
   const items: string[] = [];
   for (const match of section.matchAll(/<(?:p|li)>([\s\S]*?)<\/(?:p|li)>/g)) {
     const inner = match[1].trim();
-    if (inner && !inner.startsWith("<ul") && !inner.startsWith("<ol")) items.push(`<li>${inner}</li>`);
+    if (inner && !inner.startsWith("<ul") && !inner.startsWith("<ol")) items.push(inner);
   }
+  return items;
+}
+
+/** Any list of sources, on any post: 3 shown, the rest behind "Read more". A sources section is a
+ * heading that names it ("Sources", "References & further reading", "Resources"...) or, whatever
+ * its name, the post's last section when it's mostly a list of links. */
+function collapseSources(blocks: string[], visible = 3): string[] {
+  const headings = blocks
+    .map((b, i) => ({ i, m: b.match(/^<h([23]) id="[^"]*">([\s\S]*?)<\/h[23]>$/) }))
+    .filter((h): h is { i: number; m: RegExpMatchArray } => h.m !== null);
+  const sectionEnd = (i: number, level: string) => {
+    let end = i + 1;
+    while (end < blocks.length && !(/^<h([23])/.test(blocks[end]) && blocks[end][2] <= level)) end++;
+    return end;
+  };
+
+  const linkShare = (h: { i: number; m: RegExpMatchArray }) => {
+    const items = sectionItems(blocks.slice(h.i + 1, sectionEnd(h.i, h.m[1])).join("\n"));
+    const linked = items.filter((it) => /<a\s[^>]*href="https?:\/\//.test(it)).length;
+    return { count: items.length, share: items.length ? linked / items.length : 0 };
+  };
+  let found = headings.find((h) => {
+    const text = h.m[2].replace(/<[^>]+>/g, "");
+    if (!SOURCES_HEADING.test(text)) return false;
+    // "Sources", "References"... are always sources. Looser words ("Notes", "Links") only when the
+    // section really is a list of links, so a section like "Notes on fame" is never folded away.
+    return /\b(sources?|references?|resources?|citations?|bibliography|works cited|further reading)\b/i.test(text)
+      || linkShare(h).share >= 0.7;
+  });
+  if (!found && headings.length) {
+    const last = headings[headings.length - 1];
+    const { count, share } = linkShare(last);
+    if (count >= 3 && share >= 0.7) found = last;
+  }
+  if (!found) return blocks;
+
+  const start = found.i;
+  const end = sectionEnd(start, found.m[1]);
+  const items = sectionItems(blocks.slice(start + 1, end).join("\n")).map((it) => `<li>${it}</li>`);
   if (items.length === 0) return blocks;
-  const shown = `<ul class="blog-sources">${items.slice(0, visible).join("")}</ul>`;
-  const rest = items.slice(visible);
-  const more = rest.length
-    ? `<details class="blog-sources-more"><summary>Read more <span>(${rest.length} more)</span></summary>` +
-      `<ul class="blog-sources">${rest.join("")}</ul></details>`
-    : "";
-  return [...blocks.slice(0, start + 1), shown + more, ...blocks.slice(end)];
+  const list = `<ul class="blog-sources">${items.join("")}</ul>`;
+  if (items.length <= visible) return [...blocks.slice(0, start + 1), list, ...blocks.slice(end)];
+  // One list that fades out after the first few, with "Read more ⌄" under it (same as the experience
+  // section on the home page). A hidden checkbox does the opening, so it works without JavaScript.
+  const chevron =
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  const box =
+    `<div class="blog-sources-box">` +
+    `<input type="checkbox" id="blog-sources-toggle" class="blog-sources-toggle" />` +
+    list +
+    `<label for="blog-sources-toggle" class="blog-sources-more">` +
+    `<span class="when-closed">Read more</span><span class="when-open">Show less</span>${chevron}</label></div>`;
+  return [...blocks.slice(0, start + 1), box, ...blocks.slice(end)];
 }
 
 // ---------------------------------------------------------------------------

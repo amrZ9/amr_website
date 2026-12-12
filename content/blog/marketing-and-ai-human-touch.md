@@ -21,7 +21,7 @@ They looked good. Clean, confident, finished. But when I sat with them and actua
 
 What bothered me wasn't the AI. It was how fast the designs went from "here's something" to "this is the direction." Nobody stopped to ask whether they were right for us. The output looked like a decision, so it became one.
 
-![](/blog-media/marketing-and-ai-human-touch/dd086e0303c9.png)
+![](/blog-media/marketing-and-ai-human-touch/dd086e0303c9.webp)
 
 ## The step those designs skipped
 
@@ -41,11 +41,11 @@ This isn't only a small-team problem. Coca-Cola made the same move twice, in pub
 
 In 2024, it remade its 1995 "Holidays Are Coming" ad with generative AI. On paper, it worked. In testing, [it scored a perfect 5.9 with System1 in both the US and the UK](https://www.adweek.com/creativity/how-coca-colas-ai-holiday-ad-went-from-praise-to-rage/). Then it went out, and the criticism was loud. [Critics called it soulless](https://www.nbcnews.com/news/amp/rcna180665), with much of that aimed at AI-generated people who just looked wrong.
 
-![](/blog-media/marketing-and-ai-human-touch/31a8ccbbb521.jpg)
+![](/blog-media/marketing-and-ai-human-touch/31a8ccbbb521.webp)
 
 In 2025, the brand [did it again](https://www.mediapost.com/publications/article/410723/). This time it swapped the people for animals and pointed to its process: close human monitoring and quality control. Coca-Cola said [about 100 people worked on the campaign](https://futurism.com/artificial-intelligence/coke-ai-holiday-ad), and Coca-Cola showed artists fixing the AI images frame by frame. Its CMO said work that used to start a year in advance could now be done in around a month. The criticism came back anyway. Critics pointed out that the famous red trucks didn't even look the same from one shot to the next.
 
-![](/blog-media/marketing-and-ai-human-touch/4d09a186f438.jpg)
+![](/blog-media/marketing-and-ai-human-touch/4d09a186f438.webp)
 
 Here's the part that's easy to get wrong. Viewers didn't turn on those ads. [System1 tested the 2025 version too](https://system1group.com/ad-of-the-week/ai-or-no-ai-coke-gets-the-christmas-love), gave it another 5.9, and found people barely mentioned the AI at all. The backlash came from critics and the industry, not the people watching.
 
@@ -77,13 +77,13 @@ One page that every prompt and every review starts from:
 4. How we sound, with one sentence we'd actually write.
 5. What we're protecting from before, and what we're deliberately changing.
 
-![](/blog-media/marketing-and-ai-human-touch/83cd3e24633b.jpg)
+![](/blog-media/marketing-and-ai-human-touch/83cd3e24633b.webp)
 
 The aspirational direction can live on that page too, labeled as where we're going, not where we are. Without the page, every AI draft gets judged on taste. With it, the question stops being "do we like it?" and becomes "does it match what we decided?"
 
 ### 2. Treat AI output as options, not answers
 
-![](/blog-media/marketing-and-ai-human-touch/5c1e69ccf677.jpg)
+![](/blog-media/marketing-and-ai-human-touch/5c1e69ccf677.webp)
 
 The problem with those designs wasn't that they existed. It was that the first polished version became the direction. Ask for three or four directions instead of one, and present them as rough options, not finished work. A choice between options makes someone explain why. A single finished design only asks for a yes.
 

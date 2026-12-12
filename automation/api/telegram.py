@@ -533,6 +533,56 @@ def show_revision(chat_id: int, result: Dict[str, Any], state: notion.BotState, 
     send(chat_id, "\n".join(lines), draft_buttons(page["id"], result["meta"].get("titleOptions")))
 
 
+def ask_next_description(chat_id: int, state: notion.BotState) -> bool:
+    """Shows the next photo that needs a description. False when none are left."""
+    pending = state.get("awaitingAlts") or {}
+    ids = pending.get("ids") or []
+    if not ids:
+        return False
+    page_id = pending["page"]
+    images = {img["id"]: img for img in notion.image_blocks(page_id)}  # fresh links (Notion's expire)
+    while ids and ids[0] not in images:
+        ids.pop(0)
+    if not ids:
+        return False
+    total = pending.get("total", len(ids))
+    number = total - len(ids) + 1
+    img = images[ids[0]]
+    caption = (f"📷 <b>Photo {number} of {total}</b>\nReply with a line about it in your own words: what it shows "
+               "and why it's in the post.")
+    buttons = [[("⏭ Skip this one", f"alts:{page_id}")], [("🚀 Publish without descriptions", f"pubn:{page_id}")]]
+    if not (img["url"] and send_photo(chat_id, img["url"], caption, buttons)):
+        send(chat_id, caption + "\n(I couldn't show it here; it's photo " + str(number) + " in the Notion page.)", buttons)
+    state.set("awaitingAlts", {**pending, "ids": ids})
+    return True
+
+
+def ask_descriptions(chat_id: int, page_id: str, missing: List[Dict[str, Any]], state: notion.BotState) -> None:
+    state.set("awaitingAlts", {"page": page_id, "ids": [m["id"] for m in missing], "total": len(missing)})
+    send(chat_id, f"📷 <b>{len(missing)} photo(s) have no description.</b> Google can't see photos, so it reads a short "
+                  "description instead. I'll show them one by one: reply to each with a line in your words.")
+    ask_next_description(chat_id, state)
+
+
+def got_description(chat_id: int, text: str, deadline: Deadline, state: notion.BotState, skip: bool = False) -> None:
+    pending = state.get("awaitingAlts") or {}
+    ids = list(pending.get("ids") or [])
+    if not ids:
+        return
+    page_id = pending["page"]
+    if skip:
+        writer.skip_descriptions(page_id, ids[:1])
+    else:
+        writer.save_description(page_id, ids[0], text)
+    state.set("awaitingAlts", {**pending, "ids": ids[1:]})
+    if ask_next_description(chat_id, state):
+        return
+    state.data.pop("awaitingAlts", None)
+    state.save()
+    send(chat_id, "✅ Thanks, all photos are covered.")
+    do_publish(chat_id, page_id, deadline, state)
+
+
 def do_publish(chat_id: int, page_id: str, deadline: Deadline, state: Optional[notion.BotState] = None,
                check_images: bool = True, review: bool = True) -> None:
     """review=False is the morning schedule: nobody is watching, so a failed review holds the post."""
@@ -566,8 +616,13 @@ def do_publish(chat_id: int, page_id: str, deadline: Deadline, state: Optional[n
                           "and I'll swap them into Notion in the same spots. Or publish without them.",
                  [[("🚀 Publish without them", f"pubf:{page_id}")]])
             return
+    if state is not None and review:
+        missing = writer.missing_descriptions(page_id)
+        if missing:
+            ask_descriptions(chat_id, page_id, missing, state)
+            return
     send(chat_id, "🚀 Publishing...")
-    result = writer.publish(page_id)
+    result = writer.publish(page_id, deadline)
     if not result["ok"]:
         problems = "\n".join(f"  • {esc(p)}" for p in result["problems"])
         send(chat_id, f"⛔ <b>Not published.</b> Fix these in Notion, then tap Publish again:\n{problems}",
@@ -866,6 +921,14 @@ def handle_callback(cb: Dict[str, Any], state: notion.BotState, deadline: Deadli
         do_notes_done(chat_id, state, deadline)
     elif data.startswith("ph:"):
         offer_photos(chat_id, data.split(":", 1)[1], None, state, deadline)
+    elif data.startswith("alts:"):
+        got_description(chat_id, "", deadline, state, skip=True)
+    elif data.startswith("pubn:"):
+        page = data.split(":", 1)[1]
+        writer.skip_descriptions(page, [m["id"] for m in writer.missing_descriptions(page)])
+        state.data.pop("awaitingAlts", None)
+        state.save()
+        do_publish(chat_id, page, deadline, state)
     elif data.startswith(("rev:", "prep:")):
         do_review_again(chat_id, data.split(":", 1)[1], deadline, state)
     elif data.startswith("byp:"):
@@ -929,6 +992,12 @@ def handle_message(msg: Dict[str, Any], state: notion.BotState, deadline: Deadli
     text = (msg.get("text") or msg.get("caption") or "").strip()
     command, _, arg = text.partition(" ")
     command = command.split("@")[0].lower()
+    if state.get("awaitingAlts") and text and not command.startswith("/") and not voice:
+        got_description(chat_id, text, deadline, state)
+        return
+    if command.startswith("/") and state.get("awaitingAlts"):
+        state.data.pop("awaitingAlts", None)
+        state.save()
     if command.startswith("/") and (state.get("awaitingIdea") or state.get("awaitingRevision")
                                     or state.get("awaitingBrief") or state.get("awaitingNotes") is not None):
         # A new command cancels any half-finished /idea, revision or paste.
@@ -1109,7 +1178,7 @@ def incoming_attachment(msg: Dict[str, Any]):
     return "unsupported"
 
 
-RETRYABLE = ("rev:", "byp2:", "seo:", "pubf:", "up:", "draft_now", "idea:", "rf:", "go:", "retry", "rw:", "long:", "notes_done", "ph:", "write")
+RETRYABLE = ("pubn:", "rev:", "byp2:", "seo:", "pubf:", "up:", "draft_now", "idea:", "rf:", "go:", "retry", "rw:", "long:", "notes_done", "ph:", "write")
 
 
 GITHUB_KEY_HELP = (

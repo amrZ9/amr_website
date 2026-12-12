@@ -414,6 +414,61 @@ def _download_image(url: str) -> Optional[Tuple[bytes, str]]:
     return resp.content, IMAGE_EXT[mime]
 
 
+MAX_IMAGE_SIDE = 1600  # wider than the article ever shows a photo, even on retina screens
+
+
+def optimize_image(data: bytes, ext: str) -> Tuple[bytes, str]:
+    """Shrinks a photo for the web: at most 1600px on its longest side, saved as WebP. Looks the same,
+    usually 5-10x lighter. GIFs (animation) and SVGs are left alone, and so is anything that fails."""
+    if ext in ("gif", "svg"):
+        return data, ext
+    try:
+        from io import BytesIO
+        from PIL import Image, ImageOps
+
+        img = Image.open(BytesIO(data))
+        img = ImageOps.exif_transpose(img)
+        if img.mode in ("P", "LA", "PA"):
+            img = img.convert("RGBA")
+        elif img.mode not in ("RGB", "RGBA"):
+            img = img.convert("RGB")
+        resized = max(img.size) > MAX_IMAGE_SIDE
+        if resized:
+            img.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE), Image.LANCZOS)
+        out = BytesIO()
+        img.save(out, "WEBP", quality=80, method=6)
+        small = out.getvalue()
+    except Exception as exc:
+        print(f"[images] kept original: {exc}")
+        return data, ext
+    if len(small) >= len(data) and not resized:
+        return data, ext
+    return small, "webp"
+
+
+def missing_descriptions(page_id: str) -> List[Dict[str, Any]]:
+    """Photos with no caption and no description from Amr: Google can't see them, so he's asked."""
+    meta = notion.page_props(notion.get_page(page_id))["meta"]
+    known = set((meta.get("imageAlts") or {}).keys()) | set(meta.get("altSkipped") or [])
+    return [img for img in notion.image_blocks(page_id) if not img["caption"] and img["id"] not in known]
+
+
+def save_description(page_id: str, block_id: str, text: str) -> None:
+    props = notion.page_props(notion.get_page(page_id))
+    meta = dict(props["meta"])
+    alts = dict(meta.get("imageAlts") or {})
+    alts[block_id] = content.one_line(text)[:200]
+    meta["imageAlts"] = alts
+    notion.update_props(page_id, meta=meta)
+
+
+def skip_descriptions(page_id: str, block_ids: List[str]) -> None:
+    props = notion.page_props(notion.get_page(page_id))
+    meta = dict(props["meta"])
+    meta["altSkipped"] = sorted(set(meta.get("altSkipped") or []) | set(block_ids))
+    notion.update_props(page_id, meta=meta)
+
+
 def _resolve_slug(wanted: str, notion_id: str, adopt: str = "") -> Tuple[str, Optional[Dict[str, Any]]]:
     """Find a slug that is free or already belongs to this Notion page.
     Returns (slug, existing file info for this page or None)."""
@@ -779,12 +834,13 @@ def preview_file(page_id: str) -> str:
     props = notion.page_props(notion.get_page(page_id))
     title = content.one_line(props["title"])
     meta = _page_meta(props)
-    body = notion.read_page_markdown(page_id, lambda url, caption, hosted: url)
+    body = notion.read_page_markdown(page_id, lambda url, caption, hosted: url, alts=meta.get("imageAlts"))
     cover = props["cover"]["url"] if props["cover"] else (str(meta["coverImage"]) if meta.get("coverImage") else None)
     return content.build_post_file(title, meta, body, notion_id=props["id"], cover_image=cover)
 
 
-def publish(page_id: str) -> Dict[str, Any]:
+def publish(page_id: str, deadline: Optional[Deadline] = None) -> Dict[str, Any]:
+    deadline = deadline or Deadline(120)
     page = notion.get_page(page_id)
     props = notion.page_props(page)
     title = content.one_line(props["title"])
@@ -796,7 +852,6 @@ def publish(page_id: str) -> Dict[str, Any]:
     files: Dict[str, bytes] = {}
     media_dir = f"public/blog-media/{slug}"
     dropped: List[str] = []
-
     def handle_image(url: str, caption: str, hosted: bool) -> Optional[str]:
         # Copy every image into the repo: Notion's links expire after an hour, and outside links
         # (other AI tools, image hosts) can expire or disappear too. Never publish a broken image.
@@ -806,12 +861,12 @@ def publish(page_id: str) -> Dict[str, Any]:
         if not downloaded:
             dropped.append(caption or url[:60])
             return None
-        data, ext = downloaded
+        data, ext = optimize_image(*downloaded)
         name = hashlib.sha1(data).hexdigest()[:12]
         files[f"{media_dir}/{name}.{ext}"] = data
         return f"/blog-media/{slug}/{name}.{ext}"
 
-    body = notion.read_page_markdown(page_id, handle_image)
+    body = notion.read_page_markdown(page_id, handle_image, alts=meta.get("imageAlts"))
     problems = content.validate_for_publish(title, slug, body)
     if problems:
         return {"ok": False, "problems": problems}

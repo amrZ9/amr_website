@@ -300,6 +300,7 @@ def markdown_to_blocks(md: str) -> List[Dict[str, Any]]:
 # Notion blocks -> Markdown
 # ---------------------------------------------------------------------------
 
+# Returns the image's new URL, or None to leave the image out.
 ImageHandler = Callable[[str, str, bool], Optional[str]]
 
 
@@ -419,7 +420,9 @@ def blocks_to_markdown(
     blocks: List[Dict[str, Any]],
     image_handler: Optional[ImageHandler] = None,
     depth: int = 0,
+    alts: Optional[Dict[str, str]] = None,
 ) -> str:
+    """alts: photo descriptions Amr wrote, by image block id (for Google; the caption still shows)."""
     out: List[str] = []
     numbered = 0
     pad = "   " * depth
@@ -450,7 +453,7 @@ def blocks_to_markdown(
         elif kind == "callout":
             body = text
             if children:
-                body = (body + " " + blocks_to_markdown(children, image_handler).replace("\n\n", " ")).strip()
+                body = (body + " " + blocks_to_markdown(children, image_handler, alts=alts).replace("\n\n", " ")).strip()
                 children = []
             piece = f"> {body}"
         elif kind == "bulleted_list_item":
@@ -475,7 +478,13 @@ def blocks_to_markdown(
             if url:
                 final = image_handler(url, caption, hosted) if image_handler else (None if hosted else url)
                 if final:
-                    piece = f"![{caption}]({final})"
+                    alt = (alts or {}).get(block.get("id", ""))
+                    if alt:
+                        # ![description](url "caption"): description for Google, caption shown on the page.
+                        alt = re.sub(r"[\[\]\n]", " ", alt).strip()
+                        piece = f'![{alt}]({final} "{caption.replace(chr(34), "”")}")'
+                    else:
+                        piece = f"![{caption}]({final})"
         elif kind == "table":
             rows = [
                 [rich_to_md(cell).strip().replace("|", "\\|") for cell in (row.get("table_row") or {}).get("cells", [])]
@@ -499,7 +508,7 @@ def blocks_to_markdown(
             out.append(piece)
         if children:
             nested_depth = depth + 1 if kind in ("bulleted_list_item", "numbered_list_item", "to_do") else depth
-            nested = blocks_to_markdown(children, image_handler, nested_depth)
+            nested = blocks_to_markdown(children, image_handler, nested_depth, alts)
             if nested:
                 if kind in ("bulleted_list_item", "numbered_list_item", "to_do"):
                     out[-1] = out[-1] + "\n" + nested
@@ -559,8 +568,9 @@ def get_page(page_id: str) -> Dict[str, Any]:
     return _request("GET", f"/pages/{page_id}")
 
 
-def read_page_markdown(page_id: str, image_handler: Optional[ImageHandler] = None) -> str:
-    return blocks_to_markdown(list_children(page_id), image_handler)
+def read_page_markdown(page_id: str, image_handler: Optional[ImageHandler] = None,
+                       alts: Optional[Dict[str, str]] = None) -> str:
+    return blocks_to_markdown(list_children(page_id), image_handler, alts=alts)
 
 
 def _append_blocks(page_id: str, blocks: List[Dict[str, Any]]) -> None:
