@@ -128,11 +128,32 @@ def validate_for_publish(title: str, slug: str, body_md: str) -> List[str]:
     return problems
 
 
+def review_text(body_md: str) -> str:
+    """The post as a reviewer should read it: photos become a short [photo: caption] note instead of
+    a long Notion file link, so the whole post fits and nothing at the end gets cut off."""
+    body_md = re.sub(r"!\[([^\]]*)\]\((?:[^()\s]|\([^()\s]*\))+(?:\s+\"[^\"]*\")?\)",
+                     lambda m: f"[photo: {m.group(1).strip() or 'no caption'}]", body_md)
+    return body_md
+
+
+def keyword_form(text: str) -> str:
+    """Text as Google reads it for a keyword match: "Sylvester Stallone’s Career" counts as
+    "sylvester stallone career" (any apostrophe, possessive 's, case, punctuation, extra spaces)."""
+    text = (text or "").lower().replace("’", "'").replace("‘", "'")
+    text = re.sub(r"'s\b|s'(?=\s|$)", lambda m: "" if m.group(0) == "'s" else "s", text)
+    text = re.sub(r"[^\w\s]", " ", text)
+    return " " + re.sub(r"\s+", " ", text).strip() + " "
+
+
+def has_keyword(keyword: str, text: str) -> bool:
+    kw = keyword_form(keyword).strip()
+    return bool(kw) and f" {kw} " in keyword_form(text)
+
+
 def seo_report(title: str, meta: Dict[str, Any], body_md: str) -> List[Dict[str, Any]]:
     """Soft quality checks. Each item: {"ok": bool, "label": str}."""
     keyword = one_line(meta.get("primaryKeyword")).lower()
     description = one_line(meta.get("description"))
-    body_lower = body_md.lower()
     first_para = next((p for p in re.split(r"\n\s*\n", body_md.strip()) if p and not p.startswith("#")), "").lower()
     headings = re.findall(r"^#{2,3}\s+(.+)$", body_md, flags=re.MULTILINE)
     words = word_count(body_md)
@@ -143,13 +164,14 @@ def seo_report(title: str, meta: Dict[str, Any], body_md: str) -> List[Dict[str,
         (20 <= len(title) <= 65, f"Title length {len(title)} chars (aim 20–65)"),
         (120 <= len(description) <= 160, f"Meta description {len(description)} chars (aim 120–160)"),
         (bool(keyword), "Primary keyword chosen"),
-        (bool(keyword) and keyword in title.lower(), "Keyword appears in the title"),
-        (bool(keyword) and keyword in first_para, "Keyword appears in the opening paragraph"),
-        (bool(keyword) and any(keyword in h.lower() for h in headings), "Keyword appears in a subheading"),
+        (has_keyword(keyword, title), "Keyword appears in the title"),
+        (has_keyword(keyword, first_para), "Keyword appears in the opening paragraph"),
+        (any(has_keyword(keyword, h) for h in headings), "Keyword appears in a subheading"),
         (len(headings) >= 3, f"{len(headings)} subheadings (aim 3+)"),
         (words >= 700, f"{words} words (aim 700+ for search)"),
         (len(internal_links) >= 1, f"{len(internal_links)} internal link(s) to amrz9.com"),
         (len(quotes) >= 1, "Has a quotable blockquote"),
-        (bool(keyword) and body_lower.count(keyword) <= max(3, words // 120), "Keyword not stuffed"),
+        (bool(keyword) and keyword_form(body_md).count(keyword_form(keyword).strip()) <= max(3, words // 120),
+         "Keyword not stuffed"),
     ]
     return [{"ok": ok, "label": label} for ok, label in checks]

@@ -8,7 +8,7 @@ import { Footer } from "@/components/Footer";
 import { NewsletterBox } from "@/components/NewsletterBox";
 import { profile } from "@/data/profile";
 import { BlogArticleContent } from "@/components/BlogArticleContent";
-import { formatPostDate, getAllPosts, getPostBySlug, getRelatedPosts } from "@/lib/blog";
+import { formatPostDate, getAllPosts, getPostBySlug, getRelatedPosts, getTags, getTopics, isIndexable } from "@/lib/blog";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.amrz9.com";
 
@@ -40,7 +40,8 @@ export async function generateMetadata({
   const ogImage = post.coverImage || `/blog/${post.slug}/og.png`;
 
   return {
-    title: `${post.title} | ${profile.fullName}`,
+    // Google shows about 60 characters: add the name only when the post title leaves room for it.
+    title: post.title.length + profile.fullName.length + 3 <= 60 ? `${post.title} | ${profile.fullName}` : post.title,
     description: post.description,
     keywords: mergedKeywords,
     authors: [{ name: authorName }],
@@ -161,7 +162,13 @@ export default async function BlogPostPage({
             <span>All articles</span>
           </Link>
 
-          <BlogArticleContent post={post} />
+          <BlogArticleContent
+            post={post}
+            openArchives={[
+              ...getTopics().filter(isIndexable).map((g) => `topic/${g.slug}`),
+              ...getTags().filter(isIndexable).map((g) => `tag/${g.slug}`),
+            ]}
+          />
 
           <NewsletterBox source={`/blog/${post.slug}`} />
 

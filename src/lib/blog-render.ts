@@ -198,7 +198,8 @@ function renderInline(text: string): string {
   });
 
   // Links: [label](url) — only safe schemes; external links open in a new tab
-  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, url: string) => {
+  // The address may hold one pair of brackets, like Wikipedia's ".../Batman_(1989_film)".
+  out = out.replace(/\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (_, label: string, url: string) => {
     const trimmed = url.trim();
     if (!/^(https?:\/\/|mailto:|\/|#)/i.test(trimmed)) return label;
     if (isInternalUrl(trimmed)) return `<a href="${trimmed}">${label}</a>`;
@@ -336,11 +337,16 @@ export function markdownToHtml(markdown: string): string {
     // shows under the photo ("" = none). Without the "caption" part, the text in [] is both (older posts).
     const imgMatch = line.match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)$/);
     if (imgMatch && /^(https?:\/\/|\/)/i.test(imgMatch[2])) {
-      const alt = escapeHtml(imgMatch[1]);
+      // Captions keep their formatting (bold, links); the description for Google is plain text.
+      const plain = (t: string) => t.replace(/\[([^\]]*)\]\([^\s]*\)/g, "$1").replace(/[*_~`]/g, "").trim();
+      const alt = escapeHtml(plain(imgMatch[1]));
       const src = escapeHtml(imgMatch[2]);
-      const caption = imgMatch[3] === undefined ? alt : escapeHtml(imgMatch[3]);
+      const caption = renderInline(imgMatch[3] === undefined ? imgMatch[1] : imgMatch[3]);
       blocks.push(
-        `<figure class="blog-figure"><img src="${src}" alt="${alt}" loading="lazy" decoding="async" />${
+        // Every photo sits in the same 16:9 frame; a tall poster or screenshot shows in full over a
+        // soft blurred copy of itself, so frames line up whatever shape the photo is.
+        `<figure class="blog-figure"><div class="blog-frame" style="--photo:url('${src}')">` +
+          `<img src="${src}" alt="${alt}" loading="lazy" decoding="async" /></div>${
           caption ? `<figcaption>${caption}</figcaption>` : ""
         }</figure>`
       );
@@ -414,7 +420,7 @@ export function markdownToHtml(markdown: string): string {
     blocks.push(`<p>${renderInline(paraLines.join(" "))}</p>`);
   }
 
-  return collapseSources(blocks).join("\n");
+  return collapseSources(dropRepeatedCaptions(blocks)).join("\n");
 }
 
 /** A "Sources" or "References" section becomes a bullet list showing the first few links, with the
@@ -434,6 +440,17 @@ function sectionItems(section: string): string[] {
 /** Any list of sources, on any post: 3 shown, the rest behind "Read more". A sources section is a
  * heading that names it ("Sources", "References & further reading", "Resources"...) or, whatever
  * its name, the post's last section when it's mostly a list of links. */
+/** A photo's caption already shows under it; a paragraph right after that repeats the same words
+ * (common in text pasted from other tools) would show it twice, so it's left out. */
+function dropRepeatedCaptions(blocks: string[]): string[] {
+  const words = (html: string) =>
+    html.replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/gi, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
+  return blocks.filter((block, i) => {
+    const caption = i > 0 ? blocks[i - 1].match(/<figcaption>([\s\S]*?)<\/figcaption><\/figure>$/) : null;
+    return !(caption && /^<p>/.test(block) && words(block) !== "" && words(block) === words(caption[1]));
+  });
+}
+
 function collapseSources(blocks: string[], visible = 3): string[] {
   const headings = blocks
     .map((b, i) => ({ i, m: b.match(/^<h([23]) id="[^"]*">([\s\S]*?)<\/h[23]>$/) }))

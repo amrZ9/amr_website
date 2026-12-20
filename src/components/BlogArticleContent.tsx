@@ -5,7 +5,10 @@ import { extractToc, formatPostDate, markdownToHtml, taxonomySlug, type BlogPost
 
 /** The article itself (header, cover, "On this page", text). Shared by the live post and the draft
  * preview, so a preview always looks exactly like the published page. */
-export function BlogArticleContent({ post }: { post: BlogPost }) {
+export function BlogArticleContent({ post, openArchives }: { post: BlogPost; openArchives?: string[] }) {
+  // Topic and tag pages with only one post are hidden from Google, so they show as plain labels
+  // (not links) until a second post shares them: Google never lands on a hidden page from here.
+  const isOpen = (path: string) => !openArchives || openArchives.includes(path);
   const htmlContent = markdownToHtml(post.content);
   // Leave out a heading that only repeats the post's title (common in text pasted from other tools).
   const sameText = (a: string, b: string) =>
@@ -18,11 +21,14 @@ export function BlogArticleContent({ post }: { post: BlogPost }) {
   return (
     <>
       <header className="blog-article-header">
-        {post.cluster && (
-          <Link href={`/blog/topic/${taxonomySlug(post.cluster)}`} className="blog-eyebrow blog-eyebrow-link">
-            / {post.cluster}
-          </Link>
-        )}
+        {post.cluster &&
+          (isOpen(`topic/${taxonomySlug(post.cluster)}`) ? (
+            <Link href={`/blog/topic/${taxonomySlug(post.cluster)}`} className="blog-eyebrow blog-eyebrow-link">
+              / {post.cluster}
+            </Link>
+          ) : (
+            <span className="blog-eyebrow">/ {post.cluster}</span>
+          ))}
         <div className="blog-article-meta">
           <time dateTime={post.date}>{formatPostDate(post.date)}</time>
           {wasUpdated && (
@@ -49,11 +55,17 @@ export function BlogArticleContent({ post }: { post: BlogPost }) {
 
         {post.tags.length > 0 && (
           <div className="blog-tags">
-            {post.tags.map((tag) => (
-              <Link key={tag} href={`/blog/tag/${taxonomySlug(tag)}`} className="blog-tag">
-                {tag}
-              </Link>
-            ))}
+            {post.tags.map((tag) =>
+              isOpen(`tag/${taxonomySlug(tag)}`) ? (
+                <Link key={tag} href={`/blog/tag/${taxonomySlug(tag)}`} className="blog-tag">
+                  {tag}
+                </Link>
+              ) : (
+                <span key={tag} className="blog-tag blog-tag-plain">
+                  {tag}
+                </span>
+              )
+            )}
           </div>
         )}
       </header>

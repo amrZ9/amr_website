@@ -217,7 +217,10 @@ new wording for whole paragraphs. You only choose the search details that fit th
 - secondaryKeywords: 3-5 related searches the post also answers.
 - description: 120-160 characters, plain sentence(s), includes the primary keyword naturally, says
   what the reader gets. Written in Amr's voice, no hype words, no em dashes.
-- tags: 2-4, reuse EXISTING TAGS whenever one fits; new tags only when nothing fits.
+- tags: 4-6. One or two broad ones from EXISTING TAGS when they fit (e.g. "Cinema", "Marketing"),
+  plus 2-4 specific ones for what the post is really about: the people, films, shows, games, brands
+  or subjects it discusses (e.g. "Sylvester Stallone", "Rocky", "Tulsa King"). Title Case, 1-3 words
+  each, the name readers would search. No vague tags ("Thoughts", "Life"), no duplicates.
 - cluster: reuse an EXISTING TOPIC when one fits, else a short new topic name.
 - contentType: one of opinion, guide, case-study, explainer.
 - searchIntent: one of informational, opinion, how-to, comparison, news.
@@ -241,11 +244,15 @@ names, quotes, who said or did what. For each one line: the claim in a few words
 true, and the source, like this:
 - "<claim>": <what's true> (Source: <publisher>, <year>)
 At most 4 lines. Opinions are not claims: never flag them. If everything checks out, reply exactly: OK
+Your own memory is out of date: never flag something only because you don't remember it (a new
+season, a new film, a recent event). Flag a claim only when Search shows it is wrong TODAY. Links in
+the post's own Sources section count as evidence for the claims they support.
 """.strip()
 
 
 def factcheck_prompt(title: str, body: str) -> str:
-    return f"TITLE: {title}\n\nPOST:\n{body[:14000]}"
+    import datetime
+    return f"TODAY: {datetime.date.today().isoformat()}\n\nTITLE: {title}\n\nPOST:\n{body[:40000]}"
 
 
 REVIEW_SYSTEM = f"""
@@ -259,9 +266,12 @@ Every issue points at the actual words: quote the exact sentence or heading (cop
 character, at most 25 words), say what is wrong, and say precisely how to fix it, in plain words a
 writer (or another AI) can act on. Mention the chosen keyword by name when it matters.
 - "must": clear breaks of the guide or the rules: banned phrases, an opening that doesn't say what
-  the post is about, a weak or missing ending, a factual claim that looks wrong, filler, hedging,
-  headings that are clever instead of descriptive, business angles the topic doesn't call for,
-  anything the guide's reader tests fail. At most 6.
+  the post is about, a weak or missing ending, filler, hedging, headings that are clever instead of
+  descriptive, business angles the topic doesn't call for, anything the guide's reader tests fail.
+  At most 4. Only real breaks: if you'd hesitate, it belongs in "could".
+- Never judge facts, dates, seasons or recent events: your memory is out of date and a separate
+  checker with live search handles facts. The POST you get is complete: never say it cuts off.
+- [photo: ...] marks a photo; don't review photo captions.
 - "could": real improvements that are optional. At most 4.
 - ALREADY FOUND lists issues the checker found by itself: never repeat them.
 - PREVIOUS REVIEW lists what you asked for last time. If the text now fixes a point, drop it. Be
@@ -276,7 +286,7 @@ def review_prompt(title: str, keyword: str, body: str, guide: str, found: List[s
     return (f"WRITING GUIDE:\n{guide[:6000]}\n\nCHOSEN KEYWORD: {keyword or '(none)'}\n\n"
             "ALREADY FOUND:\n" + ("\n".join(f"- {f}" for f in found) or "(nothing)")
             + "\n\nPREVIOUS REVIEW:\n" + ("\n".join(f"- {p}" for p in previous) or "(first review)")
-            + f"\n\nTITLE: {title}\n\nPOST:\n{body[:14000]}")
+            + f"\n\nTITLE: {title}\n\nPOST:\n{body[:40000]}")
 
 
 LINK_OUT_SYSTEM = """
@@ -294,7 +304,7 @@ Return ONLY JSON: {"links": [{"find": "...", "replace": "...", "title": "older p
 
 
 def link_out_prompt(title: str, body: str, posts: List[Dict[str, str]]) -> str:
-    return f"OLDER POSTS:\n{_posts_block(posts)}\n\nNEW POST: {title}\n\n{body[:12000]}"
+    return f"OLDER POSTS:\n{_posts_block(posts)}\n\nNEW POST: {title}\n\n{body[:30000]}"
 
 
 def seo_tune_prompt(title: str, body: str, queries: List[str], tags: List[str], topics: List[str],
@@ -303,7 +313,7 @@ def seo_tune_prompt(title: str, body: str, queries: List[str], tags: List[str], 
             + ("\n".join(f"- {q}" for q in queries) or "(none found)")
             + f"\n\nEXISTING TAGS: {', '.join(tags) or '(none)'}\nEXISTING TOPICS: {', '.join(topics) or '(none)'}"
             + "\n\nCHECKS NOT YET PASSING (with the old keyword):\n" + ("\n".join(f"- {f}" for f in failed) or "(none)")
-            + f"\n\nPOST:\n{body[:14000]}")
+            + f"\n\nPOST:\n{body[:30000]}")
 
 
 IDEA_SYSTEM = f"""

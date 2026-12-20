@@ -42,12 +42,26 @@ class SessionTests(unittest.TestCase):
     def test_message_is_saved_even_when_the_model_fails(self):
         state = FakeState(session="p1")
         with mock.patch.object(telegram.session.notion, "read_page_markdown", return_value="**Mr. Blog:** hi"), \
+             mock.patch.object(telegram.session.notion, "get_page", return_value={}), \
+             mock.patch.object(telegram.session.notion, "page_props", return_value={"status": "Idea"}), \
              mock.patch.object(telegram.session.notion, "append_lines") as append, \
              mock.patch.object(telegram, "typing"), \
              mock.patch.object(telegram.writer, "interview_turn", side_effect=RuntimeError("503 high demand")):
             with self.assertRaises(RuntimeError):
                 telegram.do_interview(1, "my long take", None, state, Deadline(200))
         append.assert_called_once_with("p1", [("Amr", "my long take")])
+
+    def test_a_published_chat_page_is_left_alone_and_a_new_idea_starts(self):
+        state = FakeState(session="rocky")
+        with mock.patch.object(session.notion, "get_page", return_value={}), \
+             mock.patch.object(session.notion, "page_props", return_value={"status": "Published"}), \
+             mock.patch.object(session.notion, "append_lines") as append, \
+             mock.patch.object(session.notion, "create_page", return_value={"id": "new"}) as create:
+            self.assertEqual(session.current(FakeState(session="rocky")), (None, ""))
+            session.add(state, [("Amr", "Why Superman works better as a symbol")])
+        append.assert_not_called()
+        self.assertIn("Superman", create.call_args[0][0])
+        self.assertEqual(state.get("session"), "new")
 
     def test_new_topic_keeps_the_page(self):
         state = FakeState(session="p1", ideaId="p1")

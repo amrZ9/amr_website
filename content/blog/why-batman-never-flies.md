@@ -21,7 +21,7 @@ published: true
 
 *An exceptionally wealthy man, decades of experience, access to extraordinary technology, and somehow we're still impressed by a grappling hook.*
 
-Let's get something straight: I'm not a Batman fan. I usually write about [growth and building things](https://app.notion.com/about), not comics.
+Let's get something straight: I'm not a Batman fan. I usually write about [growth and building things](/about), not comics.
 
 I've seen a few Batman movies. Bale, Affleck, Keaton in The Flash. I never followed the comics, and I can't name every version of Batman.
 

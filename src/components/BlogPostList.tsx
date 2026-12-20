@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { formatPostDate, type BlogPostMeta, type Taxonomy } from "@/lib/blog";
+import { formatPostDate, MIN_POSTS_TO_INDEX, type BlogPostMeta, type Taxonomy } from "@/lib/blog";
 
 export function BlogPostList({ posts }: { posts: BlogPostMeta[] }) {
   if (posts.length === 0) {
@@ -47,7 +47,7 @@ export function TopicNav({ topics, active }: { topics: Taxonomy[]; active?: stri
       <Link href="/blog" className="blog-topic-chip" aria-current={active ? undefined : "page"}>
         All
       </Link>
-      {topics.map((topic) => (
+      {topics.filter((topic) => topic.posts.length >= MIN_POSTS_TO_INDEX || topic.slug === active).map((topic) => (
         <Link
           key={topic.slug}
           href={`/blog/topic/${topic.slug}`}

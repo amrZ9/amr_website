@@ -17,6 +17,21 @@ def _title_from(text: str) -> str:
     return first[:68].rsplit(" ", 1)[0] + "…"
 
 
+def _still_a_chat(state: notion.BotState, page_id: str) -> bool:
+    """False once Amr turned the chat's page into a real post (pasted his draft, moved it to Drafts,
+    published it). Then a new message starts a new idea, and nothing he says gets added to that post."""
+    try:
+        status = notion.page_props(notion.get_page(page_id)).get("status")
+    except RuntimeError:  # deleted in Notion
+        status = "gone"
+    if status in (None, "", "Idea"):
+        return True
+    state.data.pop("session", None)
+    state.data.pop("ideaId", None)
+    state.save()
+    return False
+
+
 def current(state: notion.BotState) -> Tuple[Optional[str], str]:
     """(page id, transcript Markdown) of the interview in progress, or (None, "")."""
     page_id = state.get("session")
@@ -28,6 +43,8 @@ def current(state: notion.BotState) -> Tuple[Optional[str], str]:
     if not page_id:
         return None, ""
     try:
+        if not _still_a_chat(state, page_id):
+            return None, ""
         return page_id, notion.read_page_markdown(page_id)
     except RuntimeError:  # deleted in Notion
         state.data.pop("session", None)
@@ -39,6 +56,8 @@ def add(state: notion.BotState, lines: Lines) -> str:
     """Append lines to the current interview, creating its Idea row on the first message."""
     lines = [(speaker, text) for speaker, text in lines if text]
     page_id = state.get("session")
+    if page_id and not _still_a_chat(state, page_id):
+        page_id = None  # that page became a post: start a new idea instead
     if page_id:
         notion.append_lines(page_id, lines)
         return page_id

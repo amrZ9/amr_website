@@ -72,7 +72,7 @@ def _clean_draft(draft: Dict[str, Any]) -> Dict[str, Any]:
     draft["description"] = content.one_line(draft.get("description"))
     draft["primaryKeyword"] = content.one_line(draft.get("primaryKeyword"))
     draft["secondaryKeywords"] = content.string_list(draft.get("secondaryKeywords"), limit=6)
-    draft["tags"] = content.string_list(draft.get("tags"), limit=5)
+    draft["tags"] = content.string_list(draft.get("tags"), limit=6)
     draft["imageQueries"] = content.string_list(draft.get("imageQueries"), limit=3)
     draft["titleOptions"] = [
         t for t in content.string_list(draft.get("titleOptions"), limit=3) if t.lower() != title.lower()
@@ -414,12 +414,14 @@ def _download_image(url: str) -> Optional[Tuple[bytes, str]]:
     return resp.content, IMAGE_EXT[mime]
 
 
-MAX_IMAGE_SIDE = 1600  # wider than the article ever shows a photo, even on retina screens
+# Photos show in 16:9 frames on the site: the lead 760x428, the rest 600x338. Files are kept at twice
+# that (sharp on phones and retina screens) and never bigger: 1520x855 fits every frame.
+PHOTO_BOX = (1520, 855)
 
 
 def optimize_image(data: bytes, ext: str) -> Tuple[bytes, str]:
-    """Shrinks a photo for the web: at most 1600px on its longest side, saved as WebP. Looks the same,
-    usually 5-10x lighter. GIFs (animation) and SVGs are left alone, and so is anything that fails."""
+    """Shrinks a photo to the site's frame size (fits 1520x855, never cropped or enlarged), saved as
+    WebP. Looks the same, usually 5-10x lighter. GIFs (animation), SVGs and anything that fails stay as is."""
     if ext in ("gif", "svg"):
         return data, ext
     try:
@@ -432,9 +434,9 @@ def optimize_image(data: bytes, ext: str) -> Tuple[bytes, str]:
             img = img.convert("RGBA")
         elif img.mode not in ("RGB", "RGBA"):
             img = img.convert("RGB")
-        resized = max(img.size) > MAX_IMAGE_SIDE
+        resized = img.size[0] > PHOTO_BOX[0] or img.size[1] > PHOTO_BOX[1]
         if resized:
-            img.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE), Image.LANCZOS)
+            img.thumbnail(PHOTO_BOX, Image.LANCZOS)
         out = BytesIO()
         img.save(out, "WEBP", quality=80, method=6)
         small = out.getvalue()
@@ -565,7 +567,7 @@ def optimize_seo(page_id: str, deadline: Deadline, force: bool = False) -> Dict[
     known_tags, known_topics = notion.published_taxonomy()
     failed = [c["label"] for c in content.seo_report(title, _page_meta(props), body) if not c["ok"]]
     result = llm.generate_json(
-        prompts.SEO_TUNE_SYSTEM, prompts.seo_tune_prompt(title, body, queries, known_tags, known_topics, failed),
+        prompts.SEO_TUNE_SYSTEM, prompts.seo_tune_prompt(title, content.review_text(body), queries, known_tags, known_topics, failed),
         deadline, max_seconds=45, temperature=0.3,
     )
 
@@ -576,7 +578,7 @@ def optimize_seo(page_id: str, deadline: Deadline, force: bool = False) -> Dict[
         "primaryKeyword": props["primaryKeyword"] if mine["primaryKeyword"] else keyword,
         "secondaryKeywords": content.string_list(result.get("secondaryKeywords"), limit=5),
         "description": content.one_line(props["description"]) if mine["description"] else description,
-        "tags": list(props["tags"]) if mine["tags"] else _clean_tags(result.get("tags"), 4),
+        "tags": list(props["tags"]) if mine["tags"] else _clean_tags(result.get("tags"), 6),
         "cluster": props["cluster"] if mine["cluster"] else content.one_line(result.get("cluster")),
         "contentType": content_type if content_type in CONTENT_TYPES else meta.get("contentType", ""),
         "searchIntent": content.one_line(result.get("searchIntent")),
@@ -620,7 +622,7 @@ def fact_check(title: str, body: str, deadline: Deadline) -> List[str]:
     if not config.RESEARCH_ENABLED or deadline.remaining() < 90:
         return []
     try:
-        text = gemini.generate(prompts.FACTCHECK_SYSTEM, prompts.factcheck_prompt(title, body), deadline,
+        text = gemini.generate(prompts.FACTCHECK_SYSTEM, prompts.factcheck_prompt(title, content.review_text(body)), deadline,
                                search=True, max_seconds=50)["text"].strip()
     except gemini.GeminiError as exc:
         print(f"[factcheck] skipped: {exc}")
@@ -638,7 +640,7 @@ def suggest_links_out(title: str, body: str, slug: str, deadline: Deadline) -> L
     if not posts:
         return []
     try:
-        raw = llm.generate_json(prompts.LINK_OUT_SYSTEM, prompts.link_out_prompt(title, body, posts),
+        raw = llm.generate_json(prompts.LINK_OUT_SYSTEM, prompts.link_out_prompt(title, content.review_text(body), posts),
                                 deadline, max_seconds=35).get("links")
     except llm.LLMError as exc:
         print(f"[links] skipped: {exc}")
@@ -660,6 +662,9 @@ def _issue(where: str, problem: str, fix: str) -> Dict[str, str]:
     return {"where": content.one_line(where)[:200], "problem": content.one_line(problem), "fix": content.one_line(fix)}
 
 
+MAX_PHOTOS = 5  # the lead photo plus 4; every photo shows in the same 16:9 frame on the site
+
+
 def system_checks(title: str, meta: Dict[str, Any], body: str) -> Tuple[List[Dict[str, str]], List[Dict[str, str]]]:
     """The rules that can be checked exactly, written as fixes that point at the text. (must, could)"""
     must: List[Dict[str, str]] = []
@@ -671,6 +676,12 @@ def system_checks(title: str, meta: Dict[str, Any], body: str) -> Tuple[List[Dic
     ok = {c["label"]: c["ok"] for c in content.seo_report(title, meta, body)}
     first_para = next((p for p in re.split(r"\n\s*\n", body.strip()) if p and not p.startswith(("#", "!["))), "")
     headings = re.findall(r"^#{2,3}\s+(.+)$", body, flags=re.MULTILINE)
+    photos = re.findall(r"^!\[([^\]]*)\]", body, flags=re.MULTILINE)
+    if len(photos) > MAX_PHOTOS:
+        must.append(_issue("Photos", f"The post has {len(photos)} photos; the standard is at most {MAX_PHOTOS} "
+                                     "(the lead photo plus 4).",
+                           f"Remove {len(photos) - MAX_PHOTOS} photo(s) in Notion: keep the ones that show "
+                           "something the words can't."))
     if not 20 <= len(title) <= 65:
         must.append(_issue(f"Title: {title}", f"The title is {len(title)} characters; Google cuts titles after about 65.",
                            "Make it 20-65 characters and keep the claim."))
@@ -729,16 +740,20 @@ def review_draft(page_id: str, deadline: Deadline, progress=lambda _msg: None) -
     keyword = content.one_line(current.get("primaryKeyword")).lower()
 
     must, could = system_checks(title, current, body)
-    must += [_issue(f.split(":", 1)[0], "This claim looks wrong or outdated.", f) for f in result["facts"]]
+    # Fact flags never block: an AI can be out of date about recent events (it once insisted a
+    # show had 2 seasons when it had 4). They're listed for Amr to double-check.
+    could += [_issue(f.split(":", 1)[0], "Double-check this claim (search says it may be wrong or outdated).", f)
+              for f in result["facts"]]
     previous = [f"{i.get('where')}: {i.get('fix')}" for i in (meta.get("review") or {}).get("must", [])]
     progress("🧐 Reviewing your text against the writing guide...")
     try:
         guide_md, _ = guide.load()
         found = [f"{i['where']}: {i['problem']}" for i in must + could]
         judged = llm.generate_json(prompts.REVIEW_SYSTEM,
-                                   prompts.review_prompt(title, keyword, body, guide_md, found, previous),
+                                   prompts.review_prompt(title, keyword, content.review_text(body), guide_md,
+                                                         found, previous),
                                    deadline, tier="pro", max_seconds=90, temperature=0.2)
-        for key, bucket, cap in (("must", must, 6), ("could", could, 4)):
+        for key, bucket, cap in (("must", must, 4), ("could", could, 4)):
             for item in (judged.get(key) or [])[:cap] if isinstance(judged.get(key), list) else []:
                 if isinstance(item, dict) and item.get("fix"):
                     bucket.append(_issue(item.get("where", ""), item.get("problem", ""), item.get("fix", "")))
@@ -1002,7 +1017,7 @@ def distribution_kit(title: str, description: str, body: str, url: str, deadline
 # ---------------------------------------------------------------------------
 
 def _strip_links(text: str) -> str:
-    return re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    return re.sub(r"\[([^\]]+)\]\((?:[^()\s]|\([^()\s]*\))+\)", r"\1", text)
 
 
 def suggest_backlinks(new_slug: str, title: str, description: str, deadline: Deadline) -> List[Dict[str, str]]:

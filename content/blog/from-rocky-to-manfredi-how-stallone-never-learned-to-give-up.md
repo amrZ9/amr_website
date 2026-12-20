@@ -17,7 +17,7 @@ published: true
 
 There are actors whose careers you follow without ever stopping to ask what connects the characters they play, and for me, Sylvester Stallone’s career has been exactly that. You watch the movies, enjoy the performances, and move on.
 
-![**Rocky vs. Dwight**.](/blog-media/from-rocky-to-manfredi-how-stallone-never-learned-to-give-up/83a00a9ac6b6.webp)
+![Rocky vs. Dwight.](/blog-media/from-rocky-to-manfredi-how-stallone-never-learned-to-give-up/83a00a9ac6b6.webp)
 
 I’ve watched him for years, from iconic action roles like Rambo and Demolition Man to The Expendables and, more recently, Tulsa King. Through the years, I’ve heard the stories about his early struggles: the rejections, the financial difficulties, and selling his dog because he couldn’t afford to keep him, just before Rocky changed his life.
 
@@ -55,7 +55,7 @@ And knowing the story behind the film makes that moment hit even harder.
 
 Watching “I Play Rocky” gave me a different appreciation for that story, because the man who created Rocky was going through a struggle of his own.
 
-![I Play Rocky” (Anthony Ippolito as young Stallone),](/blog-media/from-rocky-to-manfredi-how-stallone-never-learned-to-give-up/8e44a2b6c0af.webp)
+![“I Play Rocky” (Anthony Ippolito as young Stallone)](/blog-media/from-rocky-to-manfredi-how-stallone-never-learned-to-give-up/8e44a2b6c0af.webp)
 
 In the mid-1970s, Stallone was an unknown actor with very little money and a screenplay that studios were interested in buying. The problem was that they didn’t want him playing the lead.
 

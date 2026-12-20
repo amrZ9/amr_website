@@ -112,7 +112,18 @@ def _site_relative(url: str) -> str:
     for prefix in (config.SITE_URL, config.SITE_URL.replace("://www.", "://")):
         if url.startswith(prefix + "/"):
             return url[len(prefix) :]
+    # A link typed as "/about" in Notion comes back as a Notion address (app.notion.com/about).
+    # It was meant for the website; real links to Notion pages carry a 32-character page id.
+    m = re.match(r"https?://(?:www\.|app\.)?notion\.(?:so|com)(/[^?#]*)?([?#].*)?$", url)
+    if m and not re.search(r"[0-9a-f]{32}", (m.group(1) or "").replace("-", "")):
+        return (m.group(1) or "/") + (m.group(2) or "")
     return url
+
+
+def plain_caption(rich: List[Dict[str, Any]]) -> str:
+    """A photo caption as plain words: bold/italic marks from Notion never show up as ** on the site."""
+    text = "".join(item.get("plain_text", "") for item in rich)
+    return re.sub(r"\s+", " ", text.replace("[", "(").replace("]", ")")).strip()
 
 
 def rich_to_md(rich: List[Dict[str, Any]]) -> str:
@@ -472,7 +483,7 @@ def blocks_to_markdown(
             code = "".join(r.get("plain_text", "") for r in rich)
             piece = f"```{lang}\n{code}\n```"
         elif kind == "image":
-            caption = rich_to_md(data.get("caption", [])).strip()
+            caption = plain_caption(data.get("caption", []))
             hosted = data.get("type") == "file"
             url = (data.get("file") or {}).get("url") if hosted else (data.get("external") or {}).get("url")
             if url:

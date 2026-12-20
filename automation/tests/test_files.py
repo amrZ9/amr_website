@@ -604,7 +604,8 @@ class PhotoTests(unittest.TestCase):
         from lib import writer
         data, ext = writer.optimize_image(self._photo((3000, 1700)), "png")
         self.assertEqual(ext, "webp")
-        self.assertEqual(max(Image.open(BytesIO(data)).size), 1600)
+        w, h = Image.open(BytesIO(data)).size
+        self.assertTrue(w <= 1520 and h <= 855 and (w == 1520 or h == 855))
 
     def test_gifs_and_broken_files_are_left_alone(self):
         from lib import writer
@@ -653,3 +654,61 @@ class PhotoTests(unittest.TestCase):
                                     state, telegram.Deadline(300))
         save.assert_called_once_with("p", "b", "Our team's first moodboard, made with AI")
         again.assert_called_once()
+
+
+class ReviewFairnessTests(unittest.TestCase):
+    def test_possessive_and_curly_quote_still_count_as_the_keyword(self):
+        from lib import content
+        self.assertTrue(content.has_keyword("sylvester stallone career",
+                                            "for me, Sylvester Stallone’s career has been exactly that"))
+        self.assertTrue(content.has_keyword("sylvester stallone career", "Where Sylvester Stallone's Career Began"))
+        self.assertFalse(content.has_keyword("stallone career", "Stallone’s careers in film"))
+
+    def test_reviewer_sees_photos_as_short_notes_so_the_end_is_not_cut(self):
+        from lib import content
+        long_url = "https://prod-files-secure.s3.amazonaws.com/x/" + "a" * 1500
+        text = content.review_text(f"Intro.\n\n![Rocky vs. Dwight]({long_url})\n\nThe ending.")
+        self.assertEqual(text, "Intro.\n\n[photo: Rocky vs. Dwight]\n\nThe ending.")
+
+
+class PhotoCapTests(unittest.TestCase):
+    def test_more_than_five_photos_must_be_cut(self):
+        from lib import writer
+        body = "Intro words here.\n\n" + "\n\n".join(f"![p{i}](/x/{i}.webp)" for i in range(6))
+        must, _ = writer.system_checks("A fine title for this post", {}, body)
+        self.assertTrue(any(m["where"] == "Photos" for m in must))
+        must, _ = writer.system_checks("A fine title for this post", {}, body.rsplit("\n\n", 1)[0])
+        self.assertFalse(any(m["where"] == "Photos" for m in must))
+
+
+class NotionLinkTests(unittest.TestCase):
+    def test_site_links_typed_in_notion_point_at_the_website(self):
+        from lib import notion
+        self.assertEqual(notion._site_relative("https://app.notion.com/about"), "/about")
+        self.assertEqual(notion._site_relative("https://www.notion.so/blog/why-batman-never-flies#jarvis"),
+                         "/blog/why-batman-never-flies#jarvis")
+        page = "https://www.notion.so/My-page-42f978abb79781639358f944af6e67a4"
+        self.assertEqual(notion._site_relative(page), page)
+
+
+class CaptionTests(unittest.TestCase):
+    def test_bold_captions_come_out_as_plain_words(self):
+        from lib import notion
+        block = {"id": "i", "type": "image", "has_children": False,
+                 "image": {"type": "external", "external": {"url": "https://x/a.jpg"},
+                           "caption": [{"plain_text": " Rocky vs. Dwight", "annotations": {"bold": True}},
+                                       {"plain_text": ".", "annotations": {}}]}}
+        md = notion.blocks_to_markdown([block], lambda u, c, h: "/blog-media/p/a.webp")
+        self.assertEqual(md, "![Rocky vs. Dwight.](/blog-media/p/a.webp)")
+
+
+
+class DraftsListTests(unittest.TestCase):
+    def test_drafts_list_never_shows_published_posts(self):
+        draft = {"id": "d", "title": "New one", "slug": "", "status": "Draft", "meta": {}}
+        with mock.patch.object(telegram.notion, "recent_drafts", return_value=[{"id": "d"}]), \
+             mock.patch.object(telegram.notion, "recently_published") as published, \
+             mock.patch.object(telegram.notion, "page_props", return_value=draft), \
+             mock.patch.object(telegram.writer, "review_status", return_value={"ok": False, "stale": True}):
+            self.assertEqual([i["id"] for i in telegram.waiting_posts(FakeState())], ["d"])
+        published.assert_not_called()

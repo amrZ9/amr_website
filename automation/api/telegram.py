@@ -43,6 +43,9 @@ HELP_TEXT = (
     "set it to <b>Draft</b> and send me \"publish\". I review it against the system (SEO, facts, structure, your "
     "writing guide) without touching your words. If something's off, I send a fix list you can paste into "
     "ChatGPT or Claude; put the result back in Notion and tap 🔁 Review again. Once it passes, it goes live.\n\n"
+    "<b>Photos:</b> up to 5 per post (the first one leads). Give each a caption in Notion; I only ask you "
+    "about photos without one. I size them for the site myself.\n"
+    "<b>Social posts:</b> once a post is live, tap 📣 Write social posts if you want LinkedIn/X/WhatsApp text.\n\n"
     "<b>Commands</b>\n"
     "/new: start a new post\n"
     "/drafts: posts waiting to go live\n"
@@ -637,9 +640,9 @@ def do_publish(chat_id: int, page_id: str, deadline: Deadline, state: Optional[n
     send(
         chat_id,
         f"✅ <b>{action}!</b> {esc(result['title'])}\n{esc(result['url'])}\n"
-        f"<i>The site rebuilds in about a minute. Your launch kit is coming next.</i>{extra}",
+        f"<i>The site rebuilds in about a minute.</i>{extra}",
+        [[("📣 Write social posts", f"kit:{page_id}")]],
     )
-    send_distribution_kit(chat_id, result, deadline)
     if not result["updated"]:
         count = len(subscribers.all_subscribers())
         if subscribers.draft_newsletter(result["title"], result["description"], result["url"]):
@@ -677,6 +680,22 @@ def do_new_seo(chat_id: int, page_id: str, deadline: Deadline) -> None:
     send_seo_result(chat_id, page_id, writer.optimize_seo(page_id, deadline, force=True))
     send(chat_id, "Saved in Notion. Publish to put it live.", [[("👀 Preview", writer.preview_url(page_id))],
                                                               [("🚀 Publish", f"publish:{page_id}")]])
+
+
+def do_social_posts(chat_id: int, page_id: str, deadline: Deadline) -> None:
+    """Social posts only when Amr asks (the 📣 button under a published post)."""
+    props = notion.page_props(notion.get_page(page_id))
+    if not props.get("slug"):
+        send(chat_id, "This post isn't live yet. Publish it first.")
+        return
+    send(chat_id, "📣 Writing your social posts...")
+    url = f"{config.SITE_URL}/blog/{props['slug']}"
+    body = notion.read_page_markdown(page_id, lambda u, c, h: u, alts=props["meta"].get("imageAlts"))
+    send_distribution_kit(chat_id, {
+        "title": props["title"], "description": props.get("description") or "", "body": body, "url": url,
+        "tags": props.get("tags") or [],
+        "social": str(props["meta"].get("socialPost") or "").replace("[LINK]", url),
+    }, deadline)
 
 
 def send_distribution_kit(chat_id: int, result: Dict[str, Any], deadline: Deadline) -> None:
@@ -810,14 +829,9 @@ def do_start_idea(chat_id: int, idea_id: str, state: notion.BotState, deadline: 
 
 
 def waiting_posts(state: notion.BotState) -> List[Dict[str, Any]]:
-    """Drafts, Ready posts, and live posts Amr edited since they went out, with their review status."""
-    items = []
-    for page in notion.recent_drafts():
-        items.append({**notion.page_props(page), "live": False})
-    for page in notion.recently_published(days=14):
-        props = notion.page_props(page)
-        if not str(props["slug"]).startswith("_"):
-            items.append({**props, "live": True})
+    """Posts waiting to go live (Draft or Ready), with their review status. Published posts never show
+    here: Amr doesn't edit posts after they go live."""
+    items = [{**notion.page_props(page), "live": False} for page in notion.recent_drafts()]
     out = []
     for item in items:
         try:
@@ -825,8 +839,6 @@ def waiting_posts(state: notion.BotState) -> List[Dict[str, Any]]:
         except Exception as exc:
             print(f"[status] {redact(str(exc))[:200]}")
             continue
-        if item["live"] and status["ok"]:
-            continue  # live and unchanged: nothing to do
         out.append({**item, "status": status})
     return out
 
@@ -923,6 +935,8 @@ def handle_callback(cb: Dict[str, Any], state: notion.BotState, deadline: Deadli
         offer_photos(chat_id, data.split(":", 1)[1], None, state, deadline)
     elif data.startswith("alts:"):
         got_description(chat_id, "", deadline, state, skip=True)
+    elif data.startswith("kit:"):
+        do_social_posts(chat_id, data.split(":", 1)[1], deadline)
     elif data.startswith("pubn:"):
         page = data.split(":", 1)[1]
         writer.skip_descriptions(page, [m["id"] for m in writer.missing_descriptions(page)])
@@ -1178,7 +1192,7 @@ def incoming_attachment(msg: Dict[str, Any]):
     return "unsupported"
 
 
-RETRYABLE = ("pubn:", "rev:", "byp2:", "seo:", "pubf:", "up:", "draft_now", "idea:", "rf:", "go:", "retry", "rw:", "long:", "notes_done", "ph:", "write")
+RETRYABLE = ("kit:", "pubn:", "rev:", "byp2:", "seo:", "pubf:", "up:", "draft_now", "idea:", "rf:", "go:", "retry", "rw:", "long:", "notes_done", "ph:", "write")
 
 
 GITHUB_KEY_HELP = (

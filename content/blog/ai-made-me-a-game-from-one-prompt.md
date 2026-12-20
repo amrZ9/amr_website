@@ -43,7 +43,7 @@ Imagine a little repair shop on a rainy night. Strange objects arrive, you take 
 
 It was cosy, mysterious, and surprisingly detailed. It had a setting, a visual direction, a gameplay loop, even a little world of its own.
 
-![**The Midnight Atelier.**](/blog-media/ai-made-me-a-game-from-one-prompt/a8d9d81ce648.webp)
+![The Midnight Atelier.](/blog-media/ai-made-me-a-game-from-one-prompt/a8d9d81ce648.webp)
 
 Honestly, I liked it.
 
@@ -63,7 +63,7 @@ A block puzzle at the bottom of the screen. A floating kingdom at the top that y
 
 We built that one too, and I played it. The board was good. The story was great.
 
-![**SKYHOLD**](/blog-media/ai-made-me-a-game-from-one-prompt/2bc8a874d50a.webp)
+![SKYHOLD](/blog-media/ai-made-me-a-game-from-one-prompt/2bc8a874d50a.webp)
 
 And then it hit me. This was basically a new way of playing Tetris.
 
@@ -91,7 +91,7 @@ But there’s a catch: you don’t control where the orb stops. You have to thin
 
 And suddenly, we had something.
 
-![**RICOCHET**](/blog-media/ai-made-me-a-game-from-one-prompt/4be777248338.webp)
+![RICOCHET](/blog-media/ai-made-me-a-game-from-one-prompt/4be777248338.webp)
 
 I remember thinking that this was much closer to what I had in mind. Not because it was some revolutionary new concept, but because it was easy to understand and left plenty of room to make things difficult.
 

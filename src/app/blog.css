@@ -279,11 +279,40 @@
   color: var(--sc-ink-soft);
 }
 
-/* The first photo leads the article: bigger than the reference photos, but sized to the text,
-   never a full-screen hero (about two-thirds of the column, never taller than 440px). */
-.blog-prose > figure.blog-figure:first-of-type img {
-  max-width: min(100%, 760px);
-  max-height: 440px;
+/* Standard photo frames: every photo is 16:9. The first one leads the article (760px wide), the
+   rest are 600px. Wide photos fill the frame; tall ones (posters, screenshots) show in full,
+   centered on a blurred copy of themselves. On phones every frame is the full text width. */
+.blog-frame {
+  position: relative;
+  width: min(100%, 600px);
+  aspect-ratio: 16 / 9;
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--sc-surface);
+  isolation: isolate;
+}
+
+.blog-prose > figure.blog-figure:first-of-type .blog-frame {
+  width: min(100%, 760px);
+}
+
+.blog-frame::before {
+  content: "";
+  position: absolute;
+  inset: -24px;
+  z-index: -1;
+  background: var(--photo) center / cover no-repeat;
+  filter: blur(22px) saturate(1.1);
+  opacity: 0.55;
+}
+
+.blog-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 /* Sources: a short bullet list, the rest behind "Read more". */
@@ -440,7 +469,6 @@
   margin-block: 2em;
 }
 
-.blog-figure img,
 .blog-inline-image {
   display: block;
   /* Photos are for reference, not heroes: keep them small and centered. */
@@ -796,5 +824,10 @@ a.blog-tag:hover {
 
 .blog-preview-banner button:disabled {
   opacity: 0.6;
+  cursor: default;
+}
+
+/* A tag no other post uses yet: a label, not a link (its page stays hidden from Google). */
+.blog-tag.blog-tag-plain {
   cursor: default;
 }
