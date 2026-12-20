@@ -20,19 +20,6 @@ export const metadata: Metadata = buildPageMetadata({
 export default function BlogIndexPage() {
   const posts = getAllPosts();
   const topics = getTopics();
-  // The tracker: worked out at build time, so it updates with every publish.
-  const totalWords = posts.reduce((sum, post) => sum + (post.wordCount || 0), 0);
-  const readMinutes = posts.reduce((sum, post) => sum + (parseInt(post.readingTime, 10) || 0), 0);
-  const firstDate = posts.reduce((first, post) => (post.date < first ? post.date : first), posts[0]?.date ?? "");
-  const since = firstDate
-    ? new Date(firstDate).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" })
-    : "";
-  const stats = [
-    { value: posts.length, label: posts.length === 1 ? "post published" : "posts published" },
-    { value: totalWords.toLocaleString("en-US"), label: "words written" },
-    { value: readMinutes, label: "minutes of reading" },
-    ...(since ? [{ value: since, label: "writing since" }] : []),
-  ];
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -68,15 +55,14 @@ export default function BlogIndexPage() {
               Unfiltered takes on films, football, games, tech, culture and
               whatever else is worth an opinion.
             </p>
-            <dl className="blog-stats" aria-label="Blog tracker">
-              {stats.map((stat) => (
-                <div key={stat.label} className="blog-stat">
-                  <dt>{stat.label}</dt>
-                  <dd>{stat.value}</dd>
-                </div>
-              ))}
-            </dl>
-            <TopicNav topics={topics} />
+            <div className="blog-filter-row">
+              <TopicNav topics={topics} />
+              {/* Tracker: a calendar-style tile, counted at build time so it grows with every publish. */}
+              <div className="blog-count" aria-label={`${posts.length} posts published`}>
+                <span className="blog-count-number">{posts.length}</span>
+                <span className="blog-count-label">{posts.length === 1 ? "post published" : "posts published"}</span>
+              </div>
+            </div>
           </section>
 
           <BlogPostList posts={posts} />

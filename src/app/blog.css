@@ -38,49 +38,45 @@
   color: var(--sc-ink-soft);
 }
 
-/* Tracker strip under the intro: hairline-divided figures. */
-.blog-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  margin: clamp(24px, 3vw, 36px) 0 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
-.blog-stat {
+/* Filter chips on the left, the post-count tile on the right, on one line. */
+.blog-filter-row {
   display: flex;
-  flex-direction: column-reverse;
-  gap: 4px;
-  padding: 16px 18px;
-  border-left: 1px solid var(--line);
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 26px;
 }
 
-.blog-stat:first-child {
-  border-left: 0;
-  padding-left: 0;
+.blog-filter-row .blog-topic-nav {
+  margin-top: 0;
 }
 
-.blog-stat dd {
-  margin: 0;
-  font-size: clamp(24px, 2.6vw, 34px);
-  font-weight: 700;
-  letter-spacing: -0.03em;
+/* Post count, like a calendar date: big number, small label under it, no box. */
+.blog-count {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.blog-count-number {
+  font-size: 56px;
+  font-weight: 600;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
-.blog-stat dt {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+.blog-count-label {
+  margin-top: 6px;
   font-size: 11px;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--sc-ink-soft);
-}
-
-@media (max-width: 560px) {
-  .blog-stats { grid-template-columns: repeat(2, 1fr); }
-  .blog-stat:nth-child(odd) { border-left: 0; padding-left: 0; }
-  .blog-stat:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  white-space: nowrap;
 }
 
 .blog-list {
