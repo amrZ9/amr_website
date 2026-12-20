@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
+import SiteAnalytics from "@/components/SiteAnalytics";
 import { profile } from "@/data/profile";
 import { GA_MEASUREMENT_ID } from "@/lib/analytics";
 import "./globals.css";
@@ -129,7 +128,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://www.google-analytics.com" />
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}if(sessionStorage.getItem("amrz9_preloader_seen")==="1"){document.documentElement.dataset.preloaderSeen="1";}}catch(e){}`,
+            __html: `try{var nt=new URLSearchParams(location.search).get("notrack");if(nt==="1"){localStorage.setItem("amrz9_notrack","1");}else if(nt==="0"){localStorage.removeItem("amrz9_notrack");}if(localStorage.getItem("amrz9_notrack")==="1"){window["ga-disable-${GA_MEASUREMENT_ID}"]=true;}}catch(e){}try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}if(sessionStorage.getItem("amrz9_preloader_seen")==="1"){document.documentElement.dataset.preloaderSeen="1";}}catch(e){}`,
           }}
         />
       </head>
@@ -151,8 +150,7 @@ export default function RootLayout({
           `}
         </Script>
         {children}
-        <Analytics />
-        <SpeedInsights />
+        <SiteAnalytics />
       </body>
     </html>
   );
